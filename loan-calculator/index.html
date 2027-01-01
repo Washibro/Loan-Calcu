@@ -4,32 +4,122 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Loan Calculator — Amortization &amp; Repayment Ledger</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%23fff'/%3E%3Crect x='5' y='4' width='17' height='24' rx='3' fill='none' stroke='%231e3a8a' stroke-width='2.2'/%3E%3Cpath d='M5 11.5H22M9 8H13' stroke='%231e3a8a' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='8.5' y='15' width='4' height='4' rx='.7' fill='none' stroke='%2392400e' stroke-width='1.8'/%3E%3Crect x='14.5' y='15' width='4' height='4' rx='.7' fill='none' stroke='%231e3a8a' stroke-width='1.8'/%3E%3Crect x='8.5' y='21.5' width='4' height='4' rx='.7' fill='none' stroke='%231e3a8a' stroke-width='1.8'/%3E%3Ccircle cx='22.5' cy='20.5' r='6.5' fill='%23fff' stroke='%2392400e' stroke-width='2.2'/%3E%3Ctext x='22.5' y='24' text-anchor='middle' font-family='sans-serif' font-size='9.5' font-weight='700' fill='%2392400e'%3E$%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="css/style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>try{var t=localStorage.getItem('loan-calc-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme:dark)').matches))document.documentElement.dataset.theme='dark';var p=localStorage.getItem('loan-calc-palette');if(p&&/^(navy|emerald|brass|cobalt)$/.test(p))document.documentElement.dataset.palette=p;}catch(e){}</script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
 </head>
 <body>
+    <!-- Interactive 2s Loading Screen -->
+    <div id="loader-overlay" class="loader-overlay" role="dialog" aria-modal="true" aria-label="Loading Loan Calculator">
+        <div class="loader-card">
+            <button type="button" class="loader-falcon-btn" id="loader-falcon" aria-label="Flip the coin">
+                <span class="loader-ripple" aria-hidden="true"></span>
+                <svg class="falcon-svg" width="128" height="128" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+                    <!-- Subtle ambient dots -->
+                    <circle class="calc-dot" cx="18" cy="36" r="2.2" stroke-width="1.6"/>
+                    <circle class="calc-dot" cx="106" cy="24" r="2.2" stroke-width="1.6"/>
+                    <circle class="calc-dot" cx="110" cy="48" r="2" stroke-width="1.6"/>
+                    <path class="calc-spark" d="M22 60l4 4m0-4l-4 4m2-5.5v7m-3.5-3.5h7" stroke-width="1.4" stroke-linecap="round"/>
+                    <path class="calc-spark" d="M98 34l3.6 3.6m0-3.6L98 37.6" stroke-width="1.5" stroke-linecap="round"/>
+                    <!-- Calculator body -->
+                    <rect class="calc-body" x="34" y="16" width="48" height="78" rx="6" stroke-width="3.2"/>
+                    <!-- Display bar & double divider -->
+                    <line class="calc-accent-stroke" x1="42" y1="27" x2="53" y2="27" stroke-width="3" stroke-linecap="round"/>
+                    <line class="calc-primary-stroke" x1="34" y1="36" x2="82" y2="36" stroke-width="3"/>
+                    <line class="calc-primary-stroke" x1="34" y1="41.5" x2="82" y2="41.5" stroke-width="3"/>
+                    <!-- Operator row: = x + -->
+                    <path class="calc-primary-stroke" d="M42.5 50.5h7M42.5 54h7" stroke-width="2.6" stroke-linecap="round"/>
+                    <path class="calc-accent-stroke" d="M55.5 49.5l5 5.5m0-5.5l-5 5.5" stroke-width="2.6" stroke-linecap="round"/>
+                    <path class="calc-primary-stroke" d="M70.5 49v6.5m-3.25-3.25h6.5" stroke-width="2.6" stroke-linecap="round"/>
+                    <!-- Keypad squares (matching uploaded layout) -->
+                    <rect class="calc-key-accent" x="41.5" y="61" width="9" height="8" rx="1.2" stroke-width="2.6"/>
+                    <rect class="calc-key-primary" x="54.5" y="61" width="9" height="8" rx="1.2" stroke-width="2.6"/>
+                    <rect class="calc-key-primary" x="41.5" y="72.5" width="9" height="8" rx="1.2" stroke-width="2.6"/>
+                    <rect class="calc-key-accent" x="54.5" y="72.5" width="9" height="8" rx="1.2" stroke-width="2.6"/>
+                    <rect class="calc-key-accent" x="41.5" y="83.5" width="9" height="7" rx="1.2" stroke-width="2.6"/>
+                    <rect class="calc-key-primary" x="54.5" y="83.5" width="9" height="7" rx="1.2" stroke-width="2.6"/>
+                    <rect class="calc-key-accent" x="67.5" y="83.5" width="9" height="7" rx="1.2" stroke-width="2.6"/>
+                    <!-- Baseline & reflection dashes -->
+                    <line class="calc-primary-stroke" x1="16" y1="94.5" x2="108" y2="94.5" stroke-width="3.2" stroke-linecap="round"/>
+                    <circle class="calc-primary-fill" cx="9" cy="94.5" r="2"/>
+                    <circle class="calc-primary-fill" cx="115" cy="94.5" r="2"/>
+                    <line class="calc-accent-stroke" x1="38" y1="102" x2="45" y2="102" stroke-width="2.8" stroke-linecap="round"/>
+                    <line class="calc-accent-stroke" x1="50" y1="102" x2="72" y2="102" stroke-width="2.8" stroke-linecap="round"/>
+                    <line class="calc-accent-stroke" x1="77" y1="102" x2="84" y2="102" stroke-width="2.8" stroke-linecap="round"/>
+                    <line class="calc-accent-stroke" x1="54" y1="107.5" x2="68" y2="107.5" stroke-width="2.8" stroke-linecap="round"/>
+                    <!-- Overlapping $ coin (flips on click/tap) -->
+                    <g class="calc-coin-group">
+                        <circle class="calc-coin-bg" cx="82" cy="69" r="15" stroke-width="3.4"/>
+                        <text class="calc-coin-symbol" x="82" y="75.5" text-anchor="middle" font-size="19" font-weight="700">$</text>
+                    </g>
+                </svg>
+            </button>
+            <div class="loader-copy">
+                <h2 class="loader-title">Loan Calculator</h2>
+                <p class="loader-status" id="loader-status">Preparing your repayment ledger</p>
+            </div>
+            <div class="loader-progress-wrap" aria-hidden="true">
+                <div class="loader-progress-bar" id="loader-progress-bar"></div>
+            </div>
+            <div class="loader-meta">
+                <span class="loader-hint">Move cursor or tap the coin</span>
+                <button type="button" class="loader-skip" id="loader-skip">Skip</button>
+            </div>
+        </div>
+    </div>
+
     <header class="header">
         <div class="header-container">
             <div class="header-brand">
-                <svg class="logo-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <rect x="2" y="2" width="20" height="20" rx="5" fill="#047857"/>
-                    <rect x="6" y="13" width="2.5" height="5" rx="1" fill="#FFFFFF"/>
-                    <rect x="10.75" y="9.5" width="2.5" height="8.5" rx="1" fill="#FFFFFF"/>
-                    <rect x="15.5" y="6" width="2.5" height="12" rx="1" fill="#FFFFFF" opacity="0.65"/>
+                <svg class="logo-mark" width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                    <rect class="logo-calc" x="4" y="3.5" width="18" height="25" rx="3" stroke-width="2.2"/>
+                    <line class="logo-calc-accent" x1="8" y1="8" x2="12.5" y2="8" stroke-width="2" stroke-linecap="round"/>
+                    <line class="logo-calc" x1="4" y1="12" x2="22" y2="12" stroke-width="2"/>
+                    <rect class="logo-calc-accent" x="7.5" y="15.5" width="4.2" height="4" rx="0.8" stroke-width="1.8"/>
+                    <rect class="logo-calc" x="14" y="15.5" width="4.2" height="4" rx="0.8" stroke-width="1.8"/>
+                    <rect class="logo-calc" x="7.5" y="21.5" width="4.2" height="4" rx="0.8" stroke-width="1.8"/>
+                    <circle class="logo-coin" cx="22.5" cy="21" r="6.8" stroke-width="2.2"/>
+                    <text class="logo-coin-text" x="22.5" y="24.5" text-anchor="middle" font-size="9.5" font-weight="700">$</text>
                 </svg>
                 <div class="brand-text">
                     <h1>Loan Calculator</h1>
                     <span class="subtitle">Repayment ledger</span>
                 </div>
             </div>
-            <nav class="header-nav" aria-label="Main navigation">
-                <a href="#calculator" class="nav-link active" data-section="calculator">Calculator</a>
-                <a href="#schedule" class="nav-link" data-section="schedule">Payment schedule</a>
-                <a href="#about" class="nav-link" data-section="about">About</a>
-            </nav>
+            <div class="header-right">
+                <nav class="header-nav" aria-label="Main navigation">
+                    <a href="#calculator" class="nav-link active" data-section="calculator">Calculator</a>
+                    <a href="#schedule" class="nav-link" data-section="schedule">Payment schedule</a>
+                    <a href="#about" class="nav-link" data-section="about">About</a>
+                </nav>
+                <div class="palette-picker" role="group" aria-label="Color palette">
+                    <button type="button" class="palette-swatch" data-palette="navy" aria-label="Private Bank palette" aria-pressed="true" title="Private Bank (Navy &amp; Gold)">
+                        <span class="swatch-split" style="background:linear-gradient(135deg,#1e3a8a 50%,#b45309 50%)"></span>
+                    </button>
+                    <button type="button" class="palette-swatch" data-palette="emerald" aria-label="Emerald Ledger palette" aria-pressed="false" title="Emerald Ledger (Green &amp; Crimson)">
+                        <span class="swatch-split" style="background:linear-gradient(135deg,#046c4e 50%,#b91c1c 50%)"></span>
+                    </button>
+                    <button type="button" class="palette-swatch" data-palette="brass" aria-label="Warm Paper palette" aria-pressed="false" title="Warm Paper &amp; Brass (Pine &amp; Amber)">
+                        <span class="swatch-split" style="background:linear-gradient(135deg,#14532d 50%,#b45309 50%)"></span>
+                    </button>
+                    <button type="button" class="palette-swatch" data-palette="cobalt" aria-label="Cobalt Precision palette" aria-pressed="false" title="Cobalt Precision (Cobalt &amp; Rust)">
+                        <span class="swatch-split" style="background:linear-gradient(135deg,#1e40af 50%,#c2410c 50%)"></span>
+                    </button>
+                </div>
+                <button type="button" id="theme-toggle" class="btn-theme" aria-label="Switch to dark mode" aria-pressed="false" title="Toggle dark mode">
+                    <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
+                    <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                    </svg>
+                </button>
+            </div>
         </div>
     </header>
 
@@ -43,9 +133,23 @@
                         <h2 id="input-title">Loan terms</h2>
                     </header>
 
+                    <div class="preset-group" role="group" aria-label="Quick loan presets">
+                        <button type="button" class="preset-chip" data-preset="personal">Personal</button>
+                        <button type="button" class="preset-chip" data-preset="auto">Auto</button>
+                        <button type="button" class="preset-chip" data-preset="home">Home</button>
+                    </div>
+
                     <form id="loan-form" class="loan-form" novalidate>
+                        <div id="form-error-summary" class="error-summary" role="alert" tabindex="-1" aria-labelledby="error-summary-title" hidden>
+                            <h3 id="error-summary-title">Fix the following fields</h3>
+                            <ul id="error-summary-list"></ul>
+                        </div>
+
                         <div class="form-group">
-                            <label for="loan-amount">Loan amount</label>
+                            <div class="label-with-info">
+                                <label for="loan-amount">Loan amount</label>
+                                <button type="button" class="info-btn" data-term="principal" aria-label="About loan amount" aria-expanded="false" aria-controls="term-popover">i</button>
+                            </div>
                             <div class="input-with-currency">
                                 <select id="currency" class="currency-select" aria-label="Currency">
                                     <option value="BDT">BDT (৳)</option>
@@ -56,33 +160,51 @@
                                 </select>
                                 <input type="number" id="loan-amount" name="loanAmount" min="0" step="1000" placeholder="500000" required aria-describedby="loan-amount-help">
                             </div>
+                            <input type="range" id="loan-amount-range" class="range-slider" min="10000" max="10000000" step="10000" value="500000" aria-label="Loan amount slider">
                             <span id="loan-amount-help" class="help-text">Principal borrowed</span>
                         </div>
 
                         <div class="form-group">
-                            <label for="interest-rate">Annual interest rate (%)</label>
+                            <div class="label-with-value">
+                                <div class="label-with-info">
+                                    <label for="interest-rate">Annual interest rate (%)</label>
+                                    <button type="button" class="info-btn" data-term="apr" aria-label="About annual interest rate" aria-expanded="false" aria-controls="term-popover">i</button>
+                                </div>
+                                <span class="label-readout" id="rate-readout">11.50%</span>
+                            </div>
                             <input type="number" id="interest-rate" name="interestRate" min="0" max="100" step="0.01" placeholder="11.50" required>
+                            <input type="range" id="interest-rate-range" class="range-slider" min="0" max="30" step="0.25" value="11.5" aria-label="Annual interest rate slider">
                         </div>
 
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="loan-period">Term (years)</label>
+                                <div class="label-with-info">
+                                    <label for="loan-period">Term (years)</label>
+                                    <button type="button" class="info-btn" data-term="term" aria-label="About loan term" aria-expanded="false" aria-controls="term-popover">i</button>
+                                </div>
                                 <input type="number" id="loan-period" name="loanPeriod" min="1" max="50" step="1" placeholder="5" required>
                             </div>
                             <div class="form-group">
-                                <label for="payments-per-year">Payments / year</label>
+                                <div class="label-with-info">
+                                    <label for="payments-per-year">Payments / year</label>
+                                    <button type="button" class="info-btn" data-term="frequency" aria-label="About payment frequency" aria-expanded="false" aria-controls="term-popover">i</button>
+                                </div>
                                 <select id="payments-per-year" name="paymentsPerYear" required>
-                                    <option value="12">Monthly (12)</option>
+                                    <option value="12" selected>Monthly (12)</option>
                                     <option value="24">Semi-monthly (24)</option>
                                     <option value="26">Bi-weekly (26)</option>
                                     <option value="52">Weekly (52)</option>
-                                    <option value="60" selected>Custom (60)</option>
+                                    <option value="60">Custom (60)</option>
                                 </select>
                             </div>
                         </div>
+                        <input type="range" id="loan-period-range" class="range-slider" min="1" max="30" step="1" value="5" aria-label="Loan term years slider">
 
                         <div class="form-group">
-                            <label for="start-date">First payment date</label>
+                            <div class="label-with-info">
+                                <label for="start-date">First payment date</label>
+                                <button type="button" class="info-btn" data-term="start-date" aria-label="About first payment date" aria-expanded="false" aria-controls="term-popover">i</button>
+                            </div>
                             <input type="date" id="start-date" name="startDate" required>
                         </div>
 
@@ -93,7 +215,15 @@
 
                         <fieldset class="extra-payments-section">
                             <legend>Extra principal payments</legend>
-                            <p class="extra-payments-hint">Add one-time amounts on early periods, or edit any row in the schedule</p>
+                            <div class="form-group recurring-extra-group">
+                                <div class="label-with-info">
+                                    <label for="recurring-extra">Recurring extra per period</label>
+                                    <button type="button" class="info-btn" data-term="recurring-extra" aria-label="About recurring extra payments" aria-expanded="false" aria-controls="term-popover">i</button>
+                                </div>
+                                <input type="number" id="recurring-extra" name="recurringExtra" min="0" step="100" placeholder="0.00" aria-describedby="recurring-extra-help">
+                                <span id="recurring-extra-help" class="help-text">Applied to every period unless overridden below</span>
+                            </div>
+                            <p class="extra-payments-hint">Override specific early periods, or edit any row in the schedule</p>
                             <div id="extra-payments-container" class="extra-payments-container"></div>
                             <button type="button" id="add-extra-payment" class="btn btn-secondary btn-sm">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
@@ -124,6 +254,13 @@
                             <span class="panel-meta" id="summary-meta">Updated on calculate</span>
                         </div>
                         <div class="export-actions">
+                            <button type="button" id="copy-link-btn" class="btn btn-secondary btn-sm">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                                </svg>
+                                Copy link
+                            </button>
                             <button type="button" id="print-btn" class="btn btn-secondary btn-sm">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M6 9V2h12v7"/>
@@ -152,41 +289,77 @@
 
                     <div class="summary-grid" id="summary-grid">
                         <article class="summary-card is-primary" data-metric="scheduled-payment">
-                            <span class="summary-label">Scheduled payment</span>
+                            <div class="label-with-info">
+                                <span class="summary-label">Scheduled payment</span>
+                                <button type="button" class="info-btn" data-term="scheduled-payment" aria-label="About scheduled payment" aria-expanded="false" aria-controls="term-popover">i</button>
+                            </div>
                             <span class="summary-value" id="scheduled-payment">৳0.00</span>
                             <span class="summary-detail">Per period</span>
                         </article>
 
                         <article class="summary-card" data-metric="total-interest">
-                            <span class="summary-label">Total interest</span>
+                            <div class="label-with-info">
+                                <span class="summary-label">Total interest</span>
+                                <button type="button" class="info-btn" data-term="total-interest" aria-label="About total interest" aria-expanded="false" aria-controls="term-popover">i</button>
+                            </div>
                             <span class="summary-value is-interest" id="total-interest">৳0.00</span>
-                            <span class="summary-detail">Cost of borrowing</span>
+                            <span class="summary-detail" id="interest-saved-detail">Cost of borrowing</span>
                         </article>
 
                         <article class="summary-card" data-metric="total-early-payments">
-                            <span class="summary-label">Extra payments</span>
+                            <div class="label-with-info">
+                                <span class="summary-label">Extra payments</span>
+                                <button type="button" class="info-btn" data-term="extra-payments" aria-label="About extra payments" aria-expanded="false" aria-controls="term-popover">i</button>
+                            </div>
                             <span class="summary-value" id="total-early-payments">৳0.00</span>
                             <span class="summary-detail">Applied to principal</span>
                         </article>
 
                         <article class="summary-card" data-metric="scheduled-payments">
-                            <span class="summary-label">Scheduled count</span>
+                            <div class="label-with-info">
+                                <span class="summary-label">Scheduled count</span>
+                                <button type="button" class="info-btn" data-term="scheduled-count" aria-label="About scheduled count" aria-expanded="false" aria-controls="term-popover">i</button>
+                            </div>
                             <span class="summary-value" id="scheduled-payments">0</span>
                             <span class="summary-detail">Original term</span>
                         </article>
 
                         <article class="summary-card" data-metric="actual-payments">
-                            <span class="summary-label">Actual count</span>
+                            <div class="label-with-info">
+                                <span class="summary-label">Actual count</span>
+                                <button type="button" class="info-btn" data-term="actual-count" aria-label="About actual count" aria-expanded="false" aria-controls="term-popover">i</button>
+                            </div>
                             <span class="summary-value" id="actual-payments">0</span>
                             <span class="summary-detail" id="payments-saved-detail">With extra payments</span>
                         </article>
                     </div>
 
+                    <div class="ratio-strip" aria-label="Principal to interest share">
+                        <div class="ratio-labels">
+                            <span id="ratio-principal-label">Principal share</span>
+                            <span class="ratio-pill" id="savings-pill" hidden></span>
+                            <span id="ratio-interest-label">Interest share</span>
+                        </div>
+                        <div class="ratio-track" role="img" aria-label="Stacked ratio bar of principal vs interest">
+                            <div class="ratio-fill ratio-fill-principal" id="ratio-bar-principal" style="width: 50%"></div>
+                            <div class="ratio-fill ratio-fill-interest" id="ratio-bar-interest" style="width: 50%"></div>
+                        </div>
+                    </div>
+
                     <div class="charts-grid" aria-label="Repayment charts">
                         <div class="chart-card chart-card-wide">
-                            <div class="chart-header">
-                                <h3>Balance over time</h3>
-                                <span class="chart-meta">Remaining principal by payment period</span>
+                            <div class="chart-header chart-header-row">
+                                <div>
+                                    <h3 id="main-chart-title">Balance over time</h3>
+                                    <span class="chart-meta" id="balance-chart-meta">Remaining principal by payment period</span>
+                                </div>
+                                <div class="chart-controls">
+                                    <div class="segmented" role="group" aria-label="Chart view">
+                                        <button type="button" class="seg-btn active" data-chart-mode="balance" aria-pressed="true">Balance</button>
+                                        <button type="button" class="seg-btn" data-chart-mode="cumulative" aria-pressed="false">Cumulative</button>
+                                    </div>
+                                    <button type="button" id="toggle-baseline-btn" class="seg-btn seg-btn-standalone active" aria-pressed="true" hidden>Baseline</button>
+                                </div>
                             </div>
                             <div class="chart-canvas-wrap chart-canvas-balance">
                                 <canvas id="balance-chart" aria-label="Line chart showing loan balance decreasing over time"></canvas>
@@ -338,6 +511,18 @@
             </div>
         </div>
     </dialog>
+
+    <!-- Plain-language term popover -->
+    <div id="term-popover" class="term-popover" role="dialog" aria-labelledby="term-popover-title" hidden>
+        <div class="term-popover-header">
+            <h4 id="term-popover-title"></h4>
+            <button type="button" id="term-popover-close" class="toast-close" aria-label="Close explanation">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <p id="term-popover-body" class="term-popover-body"></p>
+        <p id="term-popover-example" class="term-popover-example"></p>
+    </div>
 
     <!-- Toast notifications -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>

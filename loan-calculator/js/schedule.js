@@ -185,6 +185,7 @@ export class ScheduleManager {
             ['Annual Interest Rate', '', `${params.annualInterestRate}%`],
             ['Loan Period (Years)', '', params.loanPeriodYears],
             ['Payments Per Year', '', params.paymentsPerYear],
+            ['Recurring Extra', '', (params.recurringExtra || 0).toFixed(2)],
             ['Start Date', '', `"${this.calculator.formatDate(new Date(params.startDate))}"`],
             ['Lender Name', '', `"${lender}"`],
             [],

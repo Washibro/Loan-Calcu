@@ -81,7 +81,8 @@ export class LoanCalculator {
             paymentsPerYear,
             startDate,
             lenderName,
-            extraPayments = []
+            extraPayments = [],
+            recurringExtra = 0
         } = params;
 
         // Calculate base values
@@ -89,13 +90,14 @@ export class LoanCalculator {
         const totalScheduledPayments = this.calculateTotalPayments(loanPeriodYears, paymentsPerYear);
         const scheduledPayment = this.calculateScheduledPayment(loanAmount, periodicRate, totalScheduledPayments);
 
-        // Convert extra payments to a map for quick lookup
+        // Convert per-period overrides to a map (explicit 0 skips recurring extra for that period)
         const extraPaymentMap = new Map();
         extraPayments.forEach(ep => {
-            if (ep.paymentNumber > 0 && ep.amount > 0) {
+            if (ep.paymentNumber > 0 && ep.amount >= 0) {
                 extraPaymentMap.set(ep.paymentNumber, ep.amount);
             }
         });
+        const baseRecurring = Math.max(0, recurringExtra || 0);
 
         // Generate schedule rows
         const schedule = [];
@@ -123,7 +125,7 @@ export class LoanCalculator {
 
             // Determine scheduled payment (adjust for final payment)
             let currentScheduledPayment = scheduledPayment;
-            let extraPayment = extraPaymentMap.get(period) || 0;
+            let extraPayment = extraPaymentMap.has(period) ? extraPaymentMap.get(period) : baseRecurring;
 
             // Calculate total payment
             let totalPayment = currentScheduledPayment + extraPayment;
@@ -180,7 +182,9 @@ export class LoanCalculator {
             totalInterest: totalInterest,
             totalPrincipal: totalPrincipal,
             loanAmount: loanAmount,
-            paymentsPerYear: paymentsPerYear
+            paymentsPerYear: paymentsPerYear,
+            recurringExtra: baseRecurring,
+            payoffDate: schedule.length ? schedule[schedule.length - 1].paymentDate : null
         };
 
         return { schedule, summary };
@@ -253,6 +257,21 @@ export class LoanCalculator {
     }
 
     /**
+     * Format currency compactly for chart axis ticks (e.g., ৳500K, $1.2M)
+     */
+    formatCompactCurrency(value) {
+        const symbol = this.getCurrencySymbol();
+        const sign = value < 0 ? '-' : '';
+        const abs = Math.abs(value);
+        if (abs === 0) return `${symbol}0`;
+        const formatted = new Intl.NumberFormat(undefined, {
+            notation: 'compact',
+            maximumFractionDigits: abs >= 1000000 ? 1 : 0
+        }).format(abs);
+        return `${sign}${symbol}${formatted}`;
+    }
+
+    /**
      * Format number with commas
      * @param {number} value - Value to format
      * @returns {string} Formatted number
@@ -303,6 +322,10 @@ export class LoanCalculator {
 
         if (!params.startDate) {
             errors.push('Start date is required');
+        }
+
+        if (params.recurringExtra < 0) {
+            errors.push('Recurring extra payment cannot be negative');
         }
 
         return {
