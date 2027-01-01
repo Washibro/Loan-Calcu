@@ -1,34 +1,65 @@
 # Loan Calculator
 
-A static, zero-dependency loan amortization calculator and repayment ledger converted from an Excel financial model. Calculate periodic payments, model extra principal payments, track remaining balance, and export schedules directly from the browser.
+A static, zero-dependency loan amortization calculator and repayment ledger built with vanilla HTML, CSS, and ES6 JavaScript. Enter your loan terms (or pick a preset), model recurring or one-off extra principal payments, see how much interest and time you save in real time, and export the full payment schedule directly from the browser.
 
 > **Live Demo:** https://loan-calcu-eight.vercel.app/
+
+![Loan Calculator — Private Bank Light Mode](./docs/screenshots/dashboard-light.png)
+
+---
+
+## What It Does
+
+Borrowers often only see a single monthly payment number from a lender. This app shows the full picture before you commit:
+
+- **How much each payment actually costs** — breaks every period into principal (equity) vs. interest (borrowing fee).
+- **How extra payments change the outcome** — add a recurring extra amount per period or edit any individual row in the schedule to immediately see periods shaved off, interest saved, and your new payoff month.
+- **Side-by-side comparison** — plots a dashed baseline curve against your accelerated balance and lets you switch to cumulative principal vs. interest paid over time.
+- **Plain-language explanations** — click any **`i`** button beside a term or metric for a quick everyday definition and example.
+- **Zero-backend sharing & records** — every scenario syncs to the URL query string and `localStorage`, and schedules export cleanly to CSV, print, or PDF.
+
+---
+
+## Screenshots
+
+### Dark Mode & Extra-Payment Comparison
+![Loan Calculator — Private Bank Dark Mode](./docs/screenshots/dashboard-dark.png)
+
+### Cumulative Principal vs. Interest
+![Loan Calculator — Cumulative View](./docs/screenshots/cumulative-light.png)
+
+### Filterable Payment Schedule
+![Loan Calculator — Amortization Schedule](./docs/screenshots/schedule-light.png)
+
+### Interactive Loading Screen (2s)
+Displays the calculator and `$` coin emblem for 2 seconds on launch — moves with your cursor, flips the coin on click/tap, and can be skipped anytime via **Skip** or `Esc`.
+
+![Loan Calculator — Interactive Loading Screen](./docs/screenshots/loader.png)
 
 ---
 
 ## Features
 
-- **Excel-Compatible Amortization Engine:** Implements standard `PMT`, `IPMT`, and `PPMT` formulas with zero-interest handling and automatic final-payment adjustment to prevent overpayment.
-- **Loan Configuration:** Set principal amount, annual interest rate, loan term (1–50 years), first payment date, optional lender reference, and payment frequency (Monthly, Semi-monthly, Bi-weekly, Weekly, or Custom 60/yr).
+- **Excel-Compatible Amortization Engine:** Implements `PMT`, `IPMT`, and `PPMT` formulas with zero-interest handling and automatic final-payment adjustment to prevent overpayment.
+- **Interactive Controls:** Synced range sliders (loan amount, APR, term), **Personal / Auto / Home** presets scaled by currency, and live debounced recalculation.
 - **Multi-Currency Display:** Switch formatting between **BDT (৳)**, **USD ($)**, **EUR (€)**, **GBP (£)**, and **INR (₹)** without resetting terms.
-- **Extra Principal Modeling:** Add extra principal payments on early periods in the sidebar or inline on any row in the Payment schedule table to recalculate payoff count, saved periods, and total interest.
-- **Summary & Visualizations:**
-  - Compact summary cards for scheduled payment, total interest, extra payments, scheduled count, and actual count (with periods saved vs scheduled).
-  - **Balance over time:** Line/area chart tracking remaining principal across payment periods.
-  - **Payment breakdown:** Doughnut chart with principal share and a synced tabular legend.
-- **Filterable Payment Schedule:** View all payments, isolate periods with extra payments, or filter dynamically by loan year based on the selected payment frequency.
-- **Export & Print:** Download the schedule and loan summary as **CSV**, print with a dedicated print stylesheet, or save as **PDF** via the browser print dialog.
-- **Responsive & Accessible:** Adapts across desktop, tablet, and mobile viewports with keyboard shortcuts (`Enter` to calculate, `Esc` to close dialogs) and `prefers-reduced-motion` support.
+- **Recurring & Per-Period Extra Payments:** Apply a recurring extra amount to every period, override any individual period (including `0` to skip a period without double-counting), and track savings in both the summary cards and ratio strip.
+- **Interactive Visualizations:**
+  - **Balance over time / Cumulative paid:** Toggle between remaining principal (with optional dashed original-schedule baseline) and cumulative principal vs. interest.
+  - **Payment breakdown:** Doughnut chart with principal share and synced tabular legend.
+- **4 Live Palettes × Light / Dark Frosted Glass:** Switch between **Private Bank** (navy & gold), **Emerald Ledger**, **Warm Paper & Brass**, and **Cobalt Precision** — persisted in `localStorage` and mirrored in the header logo, favicon, ratio bar, and charts.
+- **Accessible & Plain-Language UX:** 11 **`i`** glossary popovers, `aria-invalid` / `aria-describedby` field validation, focusable `role="alert"` error summary on failed submit, keyboard shortcuts (`Enter` to calculate, `Esc` to close dialogs/popovers), and `prefers-reduced-motion` / `prefers-reduced-transparency` support.
+- **Export, Print & Share:** Copy a shareable scenario URL, export full schedules and summaries to **CSV**, print with a dedicated stylesheet, or save as **PDF**.
 
 ---
 
 ## Tech Stack
 
-- **HTML5** — Semantic layout and accessible form controls
-- **CSS3** — Custom properties, Grid/Flexbox layout, tabular numeric styling, and print media rules
-- **Vanilla JavaScript (ES6 Modules)** — Modular calculation, schedule, chart, and app controllers
+- **HTML5** — Semantic layout, native `<dialog>`, and accessible form/popover controls
+- **CSS3** — Custom properties, 8 frosted-glass theme combinations, Grid/Flexbox, `tabular-nums lining-nums`, and print media queries
+- **Vanilla JavaScript (ES6 Modules)** — Calculation, schedule, chart, persistence, URL sync, and UI controllers
 - **Chart.js (v4.5.0)** — Canvas visualizations via CDN
-- **Google Fonts** — `Inter` (400, 500, 600) and `JetBrains Mono` (400, 500)
+- **Google Fonts** — `Newsreader` (headings & hero figure) and `Source Sans 3` (UI, tables & tabular numerals)
 
 ---
 
@@ -37,14 +68,16 @@ A static, zero-dependency loan amortization calculator and repayment ledger conv
 ```text
 Loan-Calcu/
 ├── loan-calculator/
-│   ├── index.html          # Main layout (Calculator, Payment schedule, About)
+│   ├── index.html          # Main layout, loader, glossary popover, Calculator/Schedule/About
 │   ├── css/
-│   │   └── style.css       # Graphite light ledger styling and print rules
+│   │   └── style.css       # Frosted glass themes (4 palettes × light/dark) & print rules
 │   └── js/
-│       ├── app.js          # App state, form handling, navigation, shortcuts
-│       ├── calculator.js   # Core amortization formulas (PMT, IPMT, PPMT)
-│       ├── charts.js       # Balance and breakdown Chart.js controllers
-│       └── schedule.js     # Table rendering, year filtering, CSV/PDF export
+│       ├── app.js          # State, presets, sliders, URL sync, glossary, loader, theme toggle
+│       ├── calculator.js   # Core amortization engine (PMT, IPMT, PPMT, recurring extras)
+│       ├── charts.js       # Balance, baseline, cumulative, and breakdown Chart.js controllers
+│       └── schedule.js     # Table rendering, dynamic year filter, CSV/PDF export
+├── docs/
+│   └── screenshots/        # README preview screenshots
 ├── Lone calculator.xls     # Original Excel model
 └── README.md
 ```

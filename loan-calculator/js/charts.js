@@ -3,6 +3,8 @@
  * Balance curve (with optional baseline) or cumulative principal vs interest, plus breakdown ring
  */
 
+let centerTextRegistered = false;
+
 const CENTER_TEXT_PLUGIN = {
     id: 'centerText',
     afterDraw(chart) {
@@ -77,8 +79,9 @@ export class ChartsManager {
         const interestPct = ((totalInterest / totalPaid) * 100).toFixed(1);
         this.updateLegend(totalPrincipal, totalInterest, totalPaid, principalPct, interestPct);
 
-        if (!Chart.registry.getPlugin('centerText')) {
+        if (!centerTextRegistered) {
             Chart.register(CENTER_TEXT_PLUGIN);
+            centerTextRegistered = true;
         }
 
         const data = {
@@ -134,7 +137,7 @@ export class ChartsManager {
         } else {
             this.breakdownChart = new Chart(ctx, { type: 'doughnut', data, options });
             this.breakdownChart.$centerText = centerText;
-            this.breakdownChart.draw();
+            this.breakdownChart.update('none');
         }
     }
 
