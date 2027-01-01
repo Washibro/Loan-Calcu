@@ -84,7 +84,7 @@ Loan-Calcu/
 │   ├── assets/
 │   │   └── calculator-coin.gif # Animated calculator + coin banner
 │   └── screenshots/            # README preview screenshots
-├── Lone calculator.xls     # Original Excel model
+├── Loan calculator.xls     # Original Excel model
 └── README.md
 ```
 
