@@ -8,7 +8,7 @@ A static, zero-dependency loan amortization calculator and repayment ledger buil
 
 > **Live Demo:** https://loan-calcu-eight.vercel.app/
 
-![Loan Calculator — Private Bank Light Mode](./docs/screenshots/dashboard-light.png)
+![Loan Calculator — Private Bank Light Mode](./docs/screenshots/dashboard-light-v2.png)
 
 ---
 
@@ -27,13 +27,13 @@ Borrowers often only see a single monthly payment number from a lender. This app
 ## Screenshots
 
 ### Dark Mode & Yearly Stacked Breakdown
-![Loan Calculator — Dark Mode Yearly Breakdown](./docs/screenshots/dashboard-dark.png)
+![Loan Calculator — Dark Mode Yearly Breakdown](./docs/screenshots/dashboard-dark-v2.png)
 
 ### Compare Scenarios (Side-by-Side Offers)
-![Loan Calculator — Compare Scenarios](./docs/screenshots/compare.png)
+![Loan Calculator — Compare Scenarios](./docs/screenshots/compare-v2.png)
 
 ### Yearly Summary & Bulk Extra-Payment Editor
-![Loan Calculator — Yearly Summary Schedule](./docs/screenshots/schedule-yearly.png)
+![Loan Calculator — Yearly Summary Schedule](./docs/screenshots/schedule-yearly-v2.png)
 
 ---
 
