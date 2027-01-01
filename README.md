@@ -22,19 +22,14 @@ Borrowers often only see a single monthly payment number from a lender. This app
 
 ## Screenshots
 
-### Dark Mode & Extra-Payment Comparison
-![Loan Calculator — Private Bank Dark Mode](./docs/screenshots/dashboard-dark.png)
+### Dark Mode & Yearly Stacked Breakdown
+![Loan Calculator — Dark Mode Yearly Breakdown](./docs/screenshots/dashboard-dark.png)
 
-### Cumulative Principal vs. Interest
-![Loan Calculator — Cumulative View](./docs/screenshots/cumulative-light.png)
+### Compare Scenarios (Side-by-Side Offers)
+![Loan Calculator — Compare Scenarios](./docs/screenshots/compare.png)
 
-### Filterable Payment Schedule
-![Loan Calculator — Amortization Schedule](./docs/screenshots/schedule-light.png)
-
-### Interactive Loading Screen (2s)
-Displays the calculator and `$` coin emblem for 2 seconds on launch — moves with your cursor, flips the coin on click/tap, and can be skipped anytime via **Skip** or `Esc`.
-
-![Loan Calculator — Interactive Loading Screen](./docs/screenshots/loader.png)
+### Yearly Summary & Bulk Extra-Payment Editor
+![Loan Calculator — Yearly Summary Schedule](./docs/screenshots/schedule-yearly.png)
 
 ---
 
@@ -42,14 +37,19 @@ Displays the calculator and `$` coin emblem for 2 seconds on launch — moves wi
 
 - **Excel-Compatible Amortization Engine:** Implements `PMT`, `IPMT`, and `PPMT` formulas with zero-interest handling and automatic final-payment adjustment to prevent overpayment.
 - **Interactive Controls:** Synced range sliders (loan amount, APR, term), **Personal / Auto / Home** presets scaled by currency, and live debounced recalculation.
-- **Multi-Currency Display:** Switch formatting between **BDT (৳)**, **USD ($)**, **EUR (€)**, **GBP (£)**, and **INR (₹)** without resetting terms.
-- **Recurring & Per-Period Extra Payments:** Apply a recurring extra amount to every period, override any individual period (including `0` to skip a period without double-counting), and track savings in both the summary cards and ratio strip.
-- **Interactive Visualizations:**
-  - **Balance over time / Cumulative paid:** Toggle between remaining principal (with optional dashed original-schedule baseline) and cumulative principal vs. interest.
-  - **Payment breakdown:** Doughnut chart with principal share and synced tabular legend.
+- **Multi-Currency & Lakh/Crore Formatting:** Switch between **BDT (৳)**, **USD ($)**, **EUR (€)**, **GBP (£)**, and **INR (₹)**; `BDT`/`INR` use `en-IN` grouping (`৳12,50,000.00`) and compact `K / L / Cr` chart ticks (`৳5L`, `৳1.2Cr`).
+- **Upfront Fees & Effective APR:** Collapsed drawer for flat or `%` origination fees, solving true **Effective APR** via Newton-Raphson IRR (with bisection fallback).
+- **Goal-Seek Reverse Calculators:** Solve the recurring extra payment needed to hit a **target payoff date** (or cut 1–3 years), or calculate **maximum borrowing power (`PV`)** from a target payment — with 1-click apply.
+- **Scenario Comparison (`Compare` tab):** Pin up to 3 loan offers in `localStorage` with a side-by-side delta table (`Load` / `Rename` / `Remove`), horizontal stacked **Total cost** bar, and overlaid **Payoff trajectory** lines.
+- **Recurring & Per-Period Extra Payments:** Apply a recurring extra amount, override any period (including `0` to skip without double-counting), or use the inline **Bulk extra** toolbar (`Apply range`, `Apply every N`, `Clear range`).
+- **Milestones & Interactive Visualizations:**
+  - 3 milestone pills (**Crossover**, **50% interest paid**, **50% balance reached**) beneath the principal/interest ratio strip.
+  - **`Balance` / `Yearly` / `Cumulative`:** Shaded savings wedge (`fill: '-1'`) vs. dashed baseline, inline **Crossover** hairline marker, and clickable **Yearly** stacked bar that jumps to that year in the schedule.
+  - **Payment breakdown:** Doughnut chart splitting `Principal`, `Extra principal`, `Interest`, and `Upfront fees` with dynamic `centerText` percentage.
+- **Yearly Summary & Period Schedule:** Toggle between `Periods` and `Yearly summary` (auto-defaults to `Yearly summary` when rows `> 360`), drill into any year on click, and filter dynamically by loan year.
 - **4 Live Palettes × Light / Dark Frosted Glass:** Switch between **Private Bank** (navy & gold), **Emerald Ledger**, **Warm Paper & Brass**, and **Cobalt Precision** — persisted in `localStorage` and mirrored in the header logo, favicon, ratio bar, and charts.
-- **Accessible & Plain-Language UX:** 11 **`i`** glossary popovers, `aria-invalid` / `aria-describedby` field validation, focusable `role="alert"` error summary on failed submit, keyboard shortcuts (`Enter` to calculate, `Esc` to close dialogs/popovers), and `prefers-reduced-motion` / `prefers-reduced-transparency` support.
-- **Export, Print & Share:** Copy a shareable scenario URL, export full schedules and summaries to **CSV**, print with a dedicated stylesheet, or save as **PDF**.
+- **Accessible UX & Session-Scoped Intro:** 12 **`i`** glossary popovers, `aria-invalid` / `aria-describedby` validation, focusable `role="alert"` error summary, `Enter` / `Esc` shortcuts, `prefers-reduced-motion` / `prefers-reduced-transparency`, and a 2s interactive calculator-and-coin intro shown once per session (with **Replay intro** in `About`).
+- **Export, Print & Share:** Copy a shareable scenario URL, export full schedules and summaries (including Effective APR, fees, and total cost) to **CSV**, print with a dedicated stylesheet, or save as **PDF**.
 
 ---
 
@@ -68,14 +68,14 @@ Displays the calculator and `$` coin emblem for 2 seconds on launch — moves wi
 ```text
 Loan-Calcu/
 ├── loan-calculator/
-│   ├── index.html          # Main layout, loader, glossary popover, Calculator/Schedule/About
+│   ├── index.html          # Layout, loader, glossary, Goal-Seek, Calculator/Schedule/Compare/About
 │   ├── css/
 │   │   └── style.css       # Frosted glass themes (4 palettes × light/dark) & print rules
 │   └── js/
-│       ├── app.js          # State, presets, sliders, URL sync, glossary, loader, theme toggle
-│       ├── calculator.js   # Core amortization engine (PMT, IPMT, PPMT, recurring extras)
-│       ├── charts.js       # Balance, baseline, cumulative, and breakdown Chart.js controllers
-│       └── schedule.js     # Table rendering, dynamic year filter, CSV/PDF export
+│       ├── app.js          # State, presets, sliders, Compare, Goal-Seek, bulk editor, URL sync, loader
+│       ├── calculator.js   # Amortization engine, milestones, Effective APR, Goal-Seek, en-IN formats
+│       ├── charts.js       # Balance (+wedge/crossover), Yearly, Cumulative, Breakdown, Compare charts
+│       └── schedule.js     # Periods & Yearly summary views, year filter, CSV/PDF export
 ├── docs/
 │   └── screenshots/        # README preview screenshots
 ├── Lone calculator.xls     # Original Excel model

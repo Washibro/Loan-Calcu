@@ -314,6 +314,10 @@ table {
     width: 100%;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;
@@ -1991,6 +1995,319 @@ input[type="number"] {
     background: var(--raised);
 }
 
+/* ==========================================================================
+   Compare, Milestones, Goal-Seek, Advanced Drawer & Bulk Extra
+   ========================================================================== */
+.nav-count {
+    margin-left: 5px;
+    padding: 0 5px;
+    min-width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.goal-seek-trigger {
+    width: 100%;
+    margin-bottom: 14px;
+}
+
+.advanced-drawer {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-inner);
+    padding: 0;
+    overflow: hidden;
+}
+
+.advanced-drawer summary {
+    padding: 10px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    user-select: none;
+}
+
+.advanced-drawer summary::-webkit-details-marker {
+    display: none;
+}
+
+.advanced-drawer summary::after {
+    content: '+';
+    font-size: 15px;
+    line-height: 1;
+    color: var(--text-muted);
+}
+
+.advanced-drawer[open] summary {
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+}
+
+.advanced-drawer[open] summary::after {
+    content: '−';
+}
+
+.advanced-drawer-body {
+    padding: 12px;
+}
+
+.fee-type-select {
+    width: 78px;
+    flex-shrink: 0;
+}
+
+/* Milestones strip */
+.milestone-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.milestone-pill {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    background: var(--surface-inner);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.milestone-label {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.milestone-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.dot-extra {
+    background: var(--accent);
+    opacity: 0.48;
+}
+
+.dot-fees {
+    background: var(--text-muted);
+}
+
+/* Bulk extra toolbar */
+.bulk-extra-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    background: var(--surface);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    font-size: 13px;
+}
+
+.bulk-label {
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.bulk-sep {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.bulk-extra-bar input[type="number"] {
+    width: 88px;
+    height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+}
+
+.bulk-extra-bar #bulk-amount {
+    width: 112px;
+}
+
+.bulk-extra-bar #bulk-from,
+.bulk-extra-bar #bulk-to,
+.bulk-extra-bar #bulk-every {
+    width: 66px;
+}
+
+.yearly-row {
+    cursor: pointer;
+}
+
+.yearly-row td:first-child {
+    font-weight: 600;
+    color: var(--accent);
+}
+
+/* Compare tab */
+.compare-empty {
+    padding: 40px 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-sm);
+    color: var(--text-secondary);
+}
+
+.compare-table-wrap {
+    margin-bottom: 20px;
+}
+
+.compare-table {
+    min-width: 680px;
+}
+
+.compare-table th.compare-col-head {
+    min-width: 180px;
+    vertical-align: top;
+}
+
+.compare-col-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+}
+
+.compare-swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.compare-col-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.compare-action-btn {
+    padding: 2px 6px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface-inner);
+    transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+.compare-action-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+    background: var(--raised);
+}
+
+.compare-action-btn.is-danger:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+.compare-delta-good {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.compare-delta-bad {
+    color: var(--interest);
+    font-weight: 600;
+}
+
+.compare-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.chart-canvas-compare {
+    height: 260px;
+}
+
+/* Goal-seek modal */
+.modal-wide {
+    max-width: 440px;
+}
+
+.goal-seek-tabs {
+    width: 100%;
+    margin: 12px 0 14px;
+}
+
+.goal-seek-tabs .seg-btn {
+    flex: 1;
+}
+
+.goal-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.goal-panel[hidden] {
+    display: none;
+}
+
+.goal-quick-cuts {
+    display: flex;
+    gap: 6px;
+}
+
+.goal-quick-cuts .preset-chip {
+    flex: 1;
+}
+
+.goal-result {
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface-inner);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
+.goal-result strong {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.about-actions {
+    margin: -12px 0 24px;
+}
+
 /* Responsive */
 @media (max-width: 1200px) {
     .summary-grid {
@@ -2014,7 +2331,11 @@ input[type="number"] {
 }
 
 @media (max-width: 900px) {
-    .charts-grid {
+    .charts-grid,
+    .compare-charts-grid {
+        grid-template-columns: 1fr;
+    }
+    .milestone-strip {
         grid-template-columns: 1fr;
     }
     .chart-canvas-balance {

@@ -1,6 +1,7 @@
 /**
  * Loan Calculator - Main Application Controller
- * Coordinates form state, palettes, presets, sliders, URL sync, schedule, and charts
+ * Coordinates form state, palettes, presets, sliders, Compare scenarios, Goal-Seek,
+ * Upfront fees/Effective APR, Milestones, Bulk extra editor, URL sync, schedule, and charts.
  */
 
 import { LoanCalculator } from './calculator.js';
@@ -10,8 +11,11 @@ import { ChartsManager } from './charts.js';
 window.app = null;
 
 const STORAGE_KEY = 'loan-calc-state';
+const SCENARIOS_KEY = 'loan-calc-scenarios';
 const THEME_KEY = 'loan-calc-theme';
 const PALETTE_KEY = 'loan-calc-palette';
+const INTRO_SEEN_KEY = 'loan-calc-intro-seen';
+const MAX_SCENARIOS = 3;
 
 const PALETTE_ICON_COLORS = {
     navy: ['#1e3a8a', '#fbbf24'],
@@ -39,13 +43,14 @@ const FIELD_LABELS = {
     'interest-rate': 'Annual interest rate',
     'loan-period': 'Term (years)',
     'start-date': 'First payment date',
-    'recurring-extra': 'Recurring extra'
+    'recurring-extra': 'Recurring extra',
+    'fee-value': 'Upfront fee'
 };
 
 const TERM_GLOSSARY = {
     principal: {
         title: 'Loan amount',
-        body: 'The total money you borrow from the lender before any interest is added.',
+        body: 'The total money you borrow from the lender before any interest or fees are added.',
         example: 'Example: borrowing ৳5,00,000 for a car means your starting balance is ৳5,00,000.'
     },
     apr: {
@@ -72,6 +77,11 @@ const TERM_GLOSSARY = {
         title: 'Recurring extra payment',
         body: 'An optional bonus amount added to every payment. Every extra taka goes straight toward paying down what you owe, not interest.',
         example: 'Adding ৳2,000 extra each month can shave months or years off your loan.'
+    },
+    'upfront-fee': {
+        title: 'Upfront / processing fee',
+        body: 'A one-time charge when the loan starts (flat amount or % of the loan). It raises your true Effective APR because you receive less net cash.',
+        example: 'Example: a 1.5% fee on ৳10,00,000 adds ৳15,000 to your true total cost.'
     },
     'scheduled-payment': {
         title: 'Scheduled payment',
@@ -126,12 +136,19 @@ function getLocalTodayISO() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 class LoanCalculatorApp {
     constructor() {
         this.calculator = new LoanCalculator();
         this.scheduleManager = new ScheduleManager(this.calculator);
         this.chartsManager = new ChartsManager(this.calculator);
         this.extraPayments = [];
+        this.scenarios = [];
         this.currentParams = null;
         this.baselineSchedule = null;
         this.baselineSummary = null;
@@ -142,6 +159,9 @@ class LoanCalculatorApp {
         this.showBaseline = true;
         this.metricValues = new Map();
         this.metricFrames = new Map();
+        this.activeInfoBtn = null;
+        this.goalPayoffSolution = null;
+        this.goalBorrowingPrincipal = 0;
         this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         this.defaults = {
@@ -151,32 +171,49 @@ class LoanCalculatorApp {
             paymentsPerYear: 12,
             lenderName: '',
             currency: 'BDT',
-            recurringExtra: 0
+            recurringExtra: 0,
+            feeType: 'flat',
+            feeValue: 0
         };
 
         this.init();
     }
 
     init() {
-        this.activeInfoBtn = null;
-        this.initLoader();
+        let introSeen = false;
+        try { introSeen = sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch {}
+        if (introSeen) {
+            const overlay = document.getElementById('loader-overlay');
+            if (overlay) overlay.hidden = true;
+        } else {
+            this.initLoader();
+        }
+
         this.bindEvents();
         this.syncThemeButton();
         this.syncPaletteButtons();
         this.loadInitialState();
+        this.loadScenarios();
         this.syncSliders();
         this.calculate({ silent: true, validateUI: false, animateNumbers: false });
+        this.renderCompare();
     }
 
     initLoader() {
         const overlay = document.getElementById('loader-overlay');
         if (!overlay) return;
 
+        overlay.hidden = false;
+        overlay.classList.remove('is-leaving');
+
         const falconBtn = document.getElementById('loader-falcon');
         const falconSvg = falconBtn?.querySelector('.falcon-svg');
         const progressBar = document.getElementById('loader-progress-bar');
         const statusEl = document.getElementById('loader-status');
         const skipBtn = document.getElementById('loader-skip');
+
+        if (progressBar) progressBar.style.width = '0%';
+        if (statusEl) statusEl.textContent = 'Preparing your repayment ledger';
 
         const DURATION = 2000;
         const start = performance.now();
@@ -188,21 +225,19 @@ class LoanCalculatorApp {
             closed = true;
             cancelAnimationFrame(rafId);
             document.removeEventListener('keydown', onLoaderEsc);
+            overlay.removeEventListener('mousemove', onMove);
+            try { sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch {}
             overlay.classList.add('is-leaving');
             setTimeout(() => { overlay.hidden = true; }, 280);
         };
 
-        const onLoaderEsc = (e) => {
-            if (e.key === 'Escape') dismiss();
-        };
-
+        const onLoaderEsc = (e) => { if (e.key === 'Escape') dismiss(); };
         const triggerFlap = () => {
             if (!falconBtn) return;
             falconBtn.classList.remove('is-flapping');
             void falconBtn.offsetWidth;
             falconBtn.classList.add('is-flapping');
         };
-
         const onMove = (e) => {
             if (!falconSvg || this.reducedMotion) return;
             const x = (e.clientX / window.innerWidth - 0.5) * 2;
@@ -213,14 +248,13 @@ class LoanCalculatorApp {
         };
 
         overlay.addEventListener('mousemove', onMove);
-        falconBtn?.addEventListener('click', triggerFlap);
-        skipBtn?.addEventListener('click', dismiss);
+        if (falconBtn) falconBtn.onclick = triggerFlap;
+        if (skipBtn) skipBtn.onclick = dismiss;
         document.addEventListener('keydown', onLoaderEsc);
 
         const step = (now) => {
             if (closed) return;
-            const elapsed = now - start;
-            const pct = Math.min(1, elapsed / DURATION);
+            const pct = Math.min(1, (now - start) / DURATION);
             if (progressBar) progressBar.style.width = `${(pct * 100).toFixed(1)}%`;
             if (statusEl) {
                 if (pct >= 0.8) statusEl.textContent = 'Ready';
@@ -243,20 +277,22 @@ class LoanCalculatorApp {
         document.getElementById('add-extra-payment').addEventListener('click', () => this.switchSection('schedule'));
         document.getElementById('theme-toggle').addEventListener('click', () => this.toggleTheme());
         document.getElementById('copy-link-btn').addEventListener('click', () => this.copyShareLink());
+        document.getElementById('pin-compare-btn').addEventListener('click', () => this.pinCurrentScenario());
+        document.getElementById('compare-pin-current').addEventListener('click', () => this.pinCurrentScenario());
+        document.getElementById('compare-clear-all').addEventListener('click', () => this.clearAllScenarios());
+        document.getElementById('compare-go-calc').addEventListener('click', () => this.switchSection('calculator'));
+        document.getElementById('replay-intro-btn').addEventListener('click', () => this.initLoader());
         document.getElementById('currency').addEventListener('change', (e) => this.handleCurrencyChange(e));
 
         document.querySelectorAll('.palette-swatch').forEach(btn => {
             btn.addEventListener('click', () => this.setPalette(btn.dataset.palette));
         });
-
-        document.querySelectorAll('.preset-chip').forEach(btn => {
+        document.querySelectorAll('.preset-chip[data-preset]').forEach(btn => {
             btn.addEventListener('click', () => this.applyPreset(btn.dataset.preset));
         });
-
         document.querySelectorAll('[data-chart-mode]').forEach(btn => {
             btn.addEventListener('click', () => this.setChartMode(btn.dataset.chartMode));
         });
-
         document.getElementById('toggle-baseline-btn').addEventListener('click', () => this.toggleBaseline());
 
         this.bindSliderPair('loan-amount', 'loan-amount-range');
@@ -270,10 +306,35 @@ class LoanCalculatorApp {
             });
         });
 
+        // Schedule view toggle, filter, & bulk extra editor
+        document.querySelectorAll('[data-schedule-view]').forEach(btn => {
+            btn.addEventListener('click', () => this.scheduleManager.setViewMode(btn.dataset.scheduleView));
+        });
         document.getElementById('schedule-filter').addEventListener('change', (e) => {
             this.scheduleManager.setFilter(e.target.value);
         });
+        document.getElementById('bulk-apply-range').addEventListener('click', () => this.applyBulkRange());
+        document.getElementById('bulk-apply-every').addEventListener('click', () => this.applyBulkEvery());
+        document.getElementById('bulk-clear-range').addEventListener('click', () => this.clearBulkRange());
 
+        // Goal-seek modal
+        document.getElementById('open-goal-seek-btn').addEventListener('click', () => this.openGoalSeek());
+        document.getElementById('goal-seek-close').addEventListener('click', () => document.getElementById('goal-seek-modal').close());
+        document.querySelectorAll('[data-goal-mode]').forEach(btn => {
+            btn.addEventListener('click', () => this.setGoalMode(btn.dataset.goalMode));
+        });
+        document.getElementById('goal-target-date').addEventListener('change', () => this.solveGoalPayoff());
+        document.querySelectorAll('[data-cut-years]').forEach(btn => {
+            btn.addEventListener('click', () => this.cutYearsGoal(parseInt(btn.dataset.cutYears, 10)));
+        });
+        document.getElementById('goal-payoff-apply').addEventListener('click', () => this.applyGoalPayoff());
+        ['goal-target-payment', 'goal-rate', 'goal-years', 'goal-freq'].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => this.solveGoalBorrowing());
+            document.getElementById(id).addEventListener('change', () => this.solveGoalBorrowing());
+        });
+        document.getElementById('goal-borrowing-apply').addEventListener('click', () => this.applyGoalBorrowing());
+
+        // Exports
         document.getElementById('download-csv-btn').addEventListener('click', () => {
             if (this.currentParams) this.scheduleManager.exportCSV(this.currentParams);
         });
@@ -288,7 +349,7 @@ class LoanCalculatorApp {
         document.getElementById('modal-confirm').addEventListener('click', () => this.confirmModal());
         document.addEventListener('keydown', (e) => this.handleKeydown(e));
 
-        // Plain-language info buttons + shared popover
+        // Glossary popover
         document.querySelectorAll('.info-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -304,6 +365,7 @@ class LoanCalculatorApp {
         });
         window.addEventListener('resize', () => this.closeTermPopover());
 
+        // Form field validation & live recalc
         document.querySelectorAll('#loan-form input, #loan-form select').forEach(input => {
             if (input.id === 'currency' || input.classList.contains('range-slider')) return;
             input.addEventListener('blur', (e) => this.validateField(e.target));
@@ -323,7 +385,6 @@ class LoanCalculatorApp {
         const input = document.getElementById(inputId);
         const range = document.getElementById(rangeId);
         if (!input || !range) return;
-
         range.addEventListener('input', () => {
             input.value = range.value;
             this.clearFieldError(input);
@@ -342,8 +403,7 @@ class LoanCalculatorApp {
         const min = parseFloat(range.min) || 0;
         const max = parseFloat(range.max) || 100;
         const val = Math.min(max, Math.max(min, parseFloat(range.value) || min));
-        const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
-        range.style.setProperty('--pct', `${pct}%`);
+        range.style.setProperty('--pct', `${max > min ? ((val - min) / (max - min)) * 100 : 0}%`);
     }
 
     updateRateReadout() {
@@ -353,23 +413,17 @@ class LoanCalculatorApp {
     }
 
     syncSliders() {
-        const pairs = [
-            ['loan-amount', 'loan-amount-range'],
-            ['interest-rate', 'interest-rate-range'],
-            ['loan-period', 'loan-period-range']
-        ];
-        pairs.forEach(([inputId, rangeId]) => {
-            const input = document.getElementById(inputId);
-            const range = document.getElementById(rangeId);
-            if (!input || !range) return;
-            const num = parseFloat(input.value) || 0;
-            if (inputId === 'loan-amount' && num > parseFloat(range.max)) {
-                range.value = range.max;
-            } else {
-                range.value = Math.min(parseFloat(range.max), Math.max(parseFloat(range.min), num));
-            }
-            this.updateSliderVisual(range);
-        });
+        [['loan-amount', 'loan-amount-range'], ['interest-rate', 'interest-rate-range'], ['loan-period', 'loan-period-range']]
+            .forEach(([inputId, rangeId]) => {
+                const input = document.getElementById(inputId);
+                const range = document.getElementById(rangeId);
+                if (!input || !range) return;
+                const num = parseFloat(input.value) || 0;
+                range.value = inputId === 'loan-amount' && num > parseFloat(range.max)
+                    ? range.max
+                    : Math.min(parseFloat(range.max), Math.max(parseFloat(range.min), num));
+                this.updateSliderVisual(range);
+            });
         this.updateRateReadout();
     }
 
@@ -377,14 +431,12 @@ class LoanCalculatorApp {
         const preset = PRESETS[name];
         if (!preset) return;
         const currency = document.getElementById('currency').value || 'BDT';
-        const amount = preset.amountByCurrency[currency] || preset.amountByCurrency.USD;
-
-        document.getElementById('loan-amount').value = amount;
+        document.getElementById('loan-amount').value = preset.amountByCurrency[currency] || preset.amountByCurrency.USD;
         document.getElementById('interest-rate').value = preset.annualInterestRate;
         document.getElementById('loan-period').value = preset.loanPeriodYears;
         document.getElementById('payments-per-year').value = preset.paymentsPerYear;
 
-        document.querySelectorAll('.preset-chip').forEach(btn => {
+        document.querySelectorAll('.preset-chip[data-preset]').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.preset === name);
         });
         this.syncSliders();
@@ -392,11 +444,11 @@ class LoanCalculatorApp {
     }
 
     clearActivePreset() {
-        document.querySelectorAll('.preset-chip').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.preset-chip[data-preset]').forEach(btn => btn.classList.remove('active'));
     }
 
     setChartMode(mode) {
-        this.chartMode = mode === 'cumulative' ? 'cumulative' : 'balance';
+        this.chartMode = ['yearly', 'cumulative'].includes(mode) ? mode : 'balance';
         document.querySelectorAll('[data-chart-mode]').forEach(btn => {
             const active = btn.dataset.chartMode === this.chartMode;
             btn.classList.toggle('active', active);
@@ -415,8 +467,8 @@ class LoanCalculatorApp {
     syncBaselineToggle() {
         const btn = document.getElementById('toggle-baseline-btn');
         if (!btn) return;
-        const hasBaseline = Boolean(this.baselineSchedule) && this.chartMode === 'balance';
-        btn.hidden = !hasBaseline;
+        const show = Boolean(this.baselineSchedule) && this.chartMode === 'balance';
+        btn.hidden = !show;
         btn.classList.toggle('active', this.showBaseline);
         btn.setAttribute('aria-pressed', String(this.showBaseline));
     }
@@ -430,7 +482,12 @@ class LoanCalculatorApp {
                 baselineSchedule: this.baselineSchedule,
                 mode: this.chartMode,
                 showBaseline: this.showBaseline,
-                instant
+                instant,
+                onYearClick: (year) => {
+                    this.scheduleManager.setFilter(`year-${year}`);
+                    this.scheduleManager.setViewMode('periods', { userInitiated: true });
+                    this.switchSection('schedule');
+                }
             }
         );
     }
@@ -439,14 +496,10 @@ class LoanCalculatorApp {
         if (!PALETTE_ICON_COLORS[palette]) return;
         if (palette === 'navy') delete document.documentElement.dataset.palette;
         else document.documentElement.dataset.palette = palette;
-
-        try {
-            localStorage.setItem(PALETTE_KEY, palette);
-        } catch {
-            // ignore storage errors
-        }
+        try { localStorage.setItem(PALETTE_KEY, palette); } catch {}
         this.syncPaletteButtons();
         this.refreshCharts(true);
+        if (this.scenarios.length > 0) this.renderCompare();
     }
 
     syncPaletteButtons() {
@@ -454,7 +507,6 @@ class LoanCalculatorApp {
         document.querySelectorAll('.palette-swatch').forEach(btn => {
             btn.setAttribute('aria-pressed', String(btn.dataset.palette === active));
         });
-
         const icon = document.querySelector('link[rel="icon"]');
         const colors = PALETTE_ICON_COLORS[active] || PALETTE_ICON_COLORS.navy;
         if (icon) {
@@ -476,12 +528,7 @@ class LoanCalculatorApp {
 
     loadInitialState() {
         let saved = null;
-        try {
-            saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        } catch {
-            saved = null;
-        }
-
+        try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
         const fromUrl = this.readUrlParams();
         const state = {
             ...this.defaults,
@@ -489,8 +536,10 @@ class LoanCalculatorApp {
             ...(saved && typeof saved === 'object' ? saved : {}),
             ...fromUrl
         };
-
         this.applyFormValues(state);
+        if (state.feeValue > 0) {
+            document.getElementById('advanced-terms-drawer').open = true;
+        }
         if (Array.isArray(fromUrl.extraPayments)) {
             this.extraPayments = fromUrl.extraPayments;
         } else if (saved && Array.isArray(saved.extraPayments)) {
@@ -511,6 +560,8 @@ class LoanCalculatorApp {
         if (sp.has('currency')) out.currency = sp.get('currency');
         if (sp.has('lender')) out.lenderName = sp.get('lender');
         if (sp.has('recurring')) out.recurringExtra = parseFloat(sp.get('recurring')) || 0;
+        if (sp.has('feeType')) out.feeType = sp.get('feeType') === 'pct' ? 'pct' : 'flat';
+        if (sp.has('fee')) out.feeValue = parseFloat(sp.get('fee')) || 0;
         if (sp.has('extras')) {
             out.extraPayments = sp.get('extras')
                 .split(',')
@@ -525,13 +576,8 @@ class LoanCalculatorApp {
 
     persistState(params) {
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                ...params,
-                extraPayments: this.extraPayments
-            }));
-        } catch {
-            // ignore storage errors
-        }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...params, extraPayments: this.extraPayments }));
+        } catch {}
 
         try {
             const sp = new URLSearchParams();
@@ -543,13 +589,15 @@ class LoanCalculatorApp {
             sp.set('currency', params.currency);
             if (params.lenderName) sp.set('lender', params.lenderName);
             if (params.recurringExtra > 0) sp.set('recurring', String(params.recurringExtra));
+            if (params.feeValue > 0) {
+                sp.set('feeType', params.feeType);
+                sp.set('fee', String(params.feeValue));
+            }
             if (this.extraPayments.length > 0) {
                 sp.set('extras', this.extraPayments.map(ep => `${ep.paymentNumber}:${ep.amount}`).join(','));
             }
             history.replaceState(null, '', `${window.location.pathname}?${sp.toString()}${window.location.hash}`);
-        } catch {
-            // ignore history errors
-        }
+        } catch {}
     }
 
     applyFormValues(state) {
@@ -561,6 +609,8 @@ class LoanCalculatorApp {
         document.getElementById('lender-name').value = state.lenderName || '';
         document.getElementById('currency').value = state.currency || 'BDT';
         document.getElementById('recurring-extra').value = state.recurringExtra > 0 ? state.recurringExtra : '';
+        document.getElementById('fee-type').value = state.feeType === 'pct' ? 'pct' : 'flat';
+        document.getElementById('fee-value').value = state.feeValue > 0 ? state.feeValue : '';
         this.calculator.setCurrency(state.currency || 'BDT');
     }
 
@@ -602,6 +652,8 @@ class LoanCalculatorApp {
 
         this.updateSummary(summary, params, animateNumbers);
         this.updateRatioStrip(summary);
+        this.updateMilestones(summary);
+        this.updateFeePreview(summary);
         this.syncBaselineToggle();
         this.scheduleManager.render(schedule, summary);
         this.refreshCharts(instantChart);
@@ -620,8 +672,18 @@ class LoanCalculatorApp {
             startDate: document.getElementById('start-date').value,
             lenderName: document.getElementById('lender-name').value.trim(),
             currency: document.getElementById('currency').value,
-            recurringExtra: parseFloat(document.getElementById('recurring-extra').value) || 0
+            recurringExtra: parseFloat(document.getElementById('recurring-extra').value) || 0,
+            feeType: document.getElementById('fee-type').value === 'pct' ? 'pct' : 'flat',
+            feeValue: parseFloat(document.getElementById('fee-value').value) || 0
         };
+    }
+
+    updateFeePreview(summary) {
+        const el = document.getElementById('fee-preview-help');
+        if (!el) return;
+        el.textContent = summary.upfrontFee > 0
+            ? `Fee: ${this.calculator.formatCurrency(summary.upfrontFee)} · Effective APR ${summary.effectiveAPR.toFixed(2)}%`
+            : 'Included in total cost & effective APR';
     }
 
     setMetricValue(id, target, animate = true) {
@@ -639,13 +701,10 @@ class LoanCalculatorApp {
             el.textContent = format(target);
             return;
         }
-
         const start = performance.now();
-        const duration = 220;
         const tick = (now) => {
-            const p = Math.min(1, (now - start) / duration);
-            const eased = 1 - Math.pow(1 - p, 3);
-            el.textContent = format(prev + (target - prev) * eased);
+            const p = Math.min(1, (now - start) / 220);
+            el.textContent = format(prev + (target - prev) * (1 - Math.pow(1 - p, 3)));
             if (p < 1) this.metricFrames.set(id, requestAnimationFrame(tick));
         };
         this.metricFrames.set(id, requestAnimationFrame(tick));
@@ -681,11 +740,10 @@ class LoanCalculatorApp {
         const metaEl = document.getElementById('summary-meta');
         if (metaEl && params) {
             const freq = FREQUENCY_LABELS[params.paymentsPerYear] || `${params.paymentsPerYear}/yr`;
-            const parts = [
-                `${params.annualInterestRate.toFixed(2)}% APR`,
-                `${params.loanPeriodYears} yr`,
-                freq
-            ];
+            const parts = [`${params.annualInterestRate.toFixed(2)}% APR`, `${params.loanPeriodYears} yr`, freq];
+            if (summary.upfrontFee > 0) {
+                parts.push(`Effective ${summary.effectiveAPR.toFixed(2)}%`);
+            }
             if (params.lenderName) parts.unshift(params.lenderName);
             metaEl.textContent = parts.join(' · ');
         }
@@ -698,30 +756,35 @@ class LoanCalculatorApp {
         const pPct = total > 0 ? (principal / total) * 100 : 100;
         const iPct = 100 - pPct;
 
-        const barP = document.getElementById('ratio-bar-principal');
-        const barI = document.getElementById('ratio-bar-interest');
-        const lblP = document.getElementById('ratio-principal-label');
-        const lblI = document.getElementById('ratio-interest-label');
+        document.getElementById('ratio-bar-principal').style.width = `${pPct.toFixed(2)}%`;
+        document.getElementById('ratio-bar-interest').style.width = `${iPct.toFixed(2)}%`;
+        document.getElementById('ratio-principal-label').textContent = `Principal ${pPct.toFixed(1)}%`;
+        document.getElementById('ratio-interest-label').textContent = `Interest ${iPct.toFixed(1)}%`;
+
         const pill = document.getElementById('savings-pill');
-
-        if (barP) barP.style.width = `${pPct.toFixed(2)}%`;
-        if (barI) barI.style.width = `${iPct.toFixed(2)}%`;
-        if (lblP) lblP.textContent = `Principal ${pPct.toFixed(1)}%`;
-        if (lblI) lblI.textContent = `Interest ${iPct.toFixed(1)}%`;
-
-        if (pill) {
-            const saved = this.baselineSummary ? this.baselineSummary.totalInterest - summary.totalInterest : 0;
-            const fewer = summary.scheduledNumberOfPayments - summary.actualNumberOfPayments;
-            if (saved > 0.01 || fewer > 0) {
-                const bits = [];
-                if (fewer > 0) bits.push(`${fewer} fewer`);
-                if (saved > 0.01) bits.push(`${this.calculator.formatCompactCurrency(saved)} saved`);
-                pill.textContent = bits.join(' · ');
-                pill.hidden = false;
-            } else {
-                pill.hidden = true;
-            }
+        const saved = this.baselineSummary ? this.baselineSummary.totalInterest - summary.totalInterest : 0;
+        const fewer = summary.scheduledNumberOfPayments - summary.actualNumberOfPayments;
+        if (saved > 0.01 || fewer > 0) {
+            const bits = [];
+            if (fewer > 0) bits.push(`${fewer} fewer`);
+            if (saved > 0.01) bits.push(`${this.calculator.formatCompactCurrency(saved)} saved`);
+            pill.textContent = bits.join(' · ');
+            pill.hidden = false;
+        } else {
+            pill.hidden = true;
         }
+    }
+
+    updateMilestones(summary) {
+        const fmt = (m) => {
+            if (!m) return '—';
+            const mo = m.paymentDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+            return `#${m.paymentNumber} · ${mo}`;
+        };
+        const ms = summary.milestones || {};
+        document.getElementById('milestone-crossover').textContent = fmt(ms.crossover);
+        document.getElementById('milestone-half-interest').textContent = fmt(ms.halfInterest);
+        document.getElementById('milestone-half-balance').textContent = fmt(ms.halfBalance);
     }
 
     renderExtraPaymentInputs(schedule, recurringExtra = 0) {
@@ -730,7 +793,6 @@ class LoanCalculatorApp {
 
         const displayCount = Math.min(6, schedule.length);
         const rows = [];
-
         for (let i = 1; i <= displayCount; i++) {
             const row = schedule.find(r => r.paymentNumber === i);
             const amount = row ? row.extraPayment : recurringExtra;
@@ -768,7 +830,6 @@ class LoanCalculatorApp {
         const input = e.target;
         const paymentNumber = parseInt(input.dataset.paymentNumber, 10);
         const value = parseFloat(input.value) || 0;
-
         if (value < 0) {
             input.value = '';
             this.showToast('Extra payment cannot be negative', 'error');
@@ -780,7 +841,6 @@ class LoanCalculatorApp {
     updateExtraPayment(paymentNumber, amount) {
         const recurring = this.currentParams?.recurringExtra || 0;
         const index = this.extraPayments.findIndex(ep => ep.paymentNumber === paymentNumber);
-
         if (amount > 0 || (amount === 0 && recurring > 0)) {
             if (index >= 0) this.extraPayments[index].amount = amount;
             else this.extraPayments.push({ paymentNumber, amount });
@@ -795,12 +855,330 @@ class LoanCalculatorApp {
         this.calculate({ silent: true, validateUI: false });
     }
 
+    /* Bulk extra-payment toolbar */
+    applyBulkRange() {
+        const total = this.scheduleManager.currentSummary?.scheduledNumberOfPayments || 0;
+        const amount = parseFloat(document.getElementById('bulk-amount').value);
+        const from = Math.max(1, parseInt(document.getElementById('bulk-from').value, 10) || 1);
+        const to = Math.min(total || 600, parseInt(document.getElementById('bulk-to').value, 10) || total);
+        if (!Number.isFinite(amount) || amount < 0) {
+            this.showToast('Enter a valid non-negative bulk amount', 'error');
+            return;
+        }
+        if (from > to) {
+            this.showToast('"From" period must be less than or equal to "To"', 'error');
+            return;
+        }
+        for (let p = from; p <= to; p++) this.updateExtraPayment(p, amount);
+        this.calculate({ silent: true, validateUI: false });
+        this.showToast(`Applied ${this.calculator.formatCurrency(amount)} to periods ${from}–${to}`, 'success');
+    }
+
+    applyBulkEvery() {
+        const total = this.scheduleManager.currentSummary?.scheduledNumberOfPayments || 0;
+        const amount = parseFloat(document.getElementById('bulk-amount').value);
+        const every = parseInt(document.getElementById('bulk-every').value, 10);
+        if (!Number.isFinite(amount) || amount < 0) {
+            this.showToast('Enter a valid non-negative bulk amount', 'error');
+            return;
+        }
+        if (!every || every < 1) {
+            this.showToast('Enter a valid interval (1 or greater)', 'error');
+            return;
+        }
+        let count = 0;
+        for (let p = every; p <= total; p += every) {
+            this.updateExtraPayment(p, amount);
+            count++;
+        }
+        this.calculate({ silent: true, validateUI: false });
+        this.showToast(`Applied ${this.calculator.formatCurrency(amount)} to ${count} periods (every ${every})`, 'success');
+    }
+
+    clearBulkRange() {
+        const total = this.scheduleManager.currentSummary?.scheduledNumberOfPayments || 0;
+        const from = Math.max(1, parseInt(document.getElementById('bulk-from').value, 10) || 1);
+        const to = Math.min(total || 600, parseInt(document.getElementById('bulk-to').value, 10) || total);
+        for (let p = from; p <= to; p++) {
+            this.extraPayments = this.extraPayments.filter(ep => ep.paymentNumber !== p);
+        }
+        this.calculate({ silent: true, validateUI: false });
+        this.showToast(`Cleared overrides for periods ${from}–${to}`, 'success');
+    }
+
+    /* Compare scenarios (up to 3) */
+    loadScenarios() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(SCENARIOS_KEY) || '[]');
+            this.scenarios = Array.isArray(raw) ? raw.slice(0, MAX_SCENARIOS) : [];
+        } catch {
+            this.scenarios = [];
+        }
+        this.updateCompareBadge();
+    }
+
+    saveScenarios() {
+        try { localStorage.setItem(SCENARIOS_KEY, JSON.stringify(this.scenarios)); } catch {}
+        this.updateCompareBadge();
+    }
+
+    updateCompareBadge() {
+        const badge = document.getElementById('compare-count');
+        if (!badge) return;
+        badge.textContent = String(this.scenarios.length);
+        badge.hidden = this.scenarios.length === 0;
+    }
+
+    pinCurrentScenario() {
+        if (!this.currentParams) return;
+        if (this.scenarios.length >= MAX_SCENARIOS) {
+            this.showToast(`Maximum ${MAX_SCENARIOS} pinned scenarios — remove one in Compare`, 'warning');
+            this.switchSection('compare');
+            return;
+        }
+        const p = this.currentParams;
+        const defaultName = p.lenderName
+            ? `${p.lenderName} — ${p.annualInterestRate.toFixed(2)}%`
+            : `${this.calculator.formatCompactCurrency(p.loanAmount)} · ${p.annualInterestRate.toFixed(2)}% · ${p.loanPeriodYears}yr`;
+
+        this.scenarios.push({
+            id: `s-${Date.now()}`,
+            label: defaultName,
+            params: { ...p },
+            extraPayments: this.extraPayments.map(ep => ({ ...ep }))
+        });
+        this.saveScenarios();
+        this.renderCompare();
+        this.showToast(`Pinned "${defaultName}" to Compare`, 'success');
+    }
+
+    clearAllScenarios() {
+        this.scenarios = [];
+        this.saveScenarios();
+        this.renderCompare();
+        this.showToast('Cleared all pinned scenarios', 'success');
+    }
+
+    renderCompare() {
+        const empty = document.getElementById('compare-empty');
+        const content = document.getElementById('compare-content');
+        if (!empty || !content) return;
+
+        if (this.scenarios.length === 0) {
+            empty.hidden = false;
+            content.hidden = true;
+            return;
+        }
+        empty.hidden = true;
+        content.hidden = false;
+
+        const prevCurrency = this.calculator.currency;
+        const results = this.scenarios.map((sc) => {
+            this.calculator.setCurrency(sc.params.currency || prevCurrency);
+            const run = this.calculator.generateSchedule({ ...sc.params, extraPayments: sc.extraPayments || [] });
+            return { ...sc, schedule: run.schedule, summary: run.summary };
+        });
+        this.calculator.setCurrency(prevCurrency);
+
+        const dotColors = ['var(--accent)', 'var(--interest)', 'var(--text-muted)'];
+        const head = document.getElementById('compare-head');
+        const body = document.getElementById('compare-body');
+
+        head.innerHTML = `
+            <tr>
+                <th scope="col">Metric</th>
+                ${results.map((r, i) => `
+                    <th scope="col" class="compare-col-head">
+                        <div class="compare-col-title">
+                            <span class="compare-swatch" style="background:${dotColors[i % 3]}" aria-hidden="true"></span>
+                            <span>${escapeHtml(r.label)}</span>
+                        </div>
+                        <div class="compare-col-actions">
+                            <button type="button" class="compare-action-btn" data-sc-action="load" data-sc-id="${r.id}">Load</button>
+                            <button type="button" class="compare-action-btn" data-sc-action="rename" data-sc-id="${r.id}">Rename</button>
+                            <button type="button" class="compare-action-btn is-danger" data-sc-action="remove" data-sc-id="${r.id}">Remove</button>
+                        </div>
+                    </th>
+                `).join('')}
+            </tr>
+        `;
+
+        const base = results[0].summary;
+        const fmtWith = (cur, fn) => {
+            this.calculator.setCurrency(cur);
+            const out = fn();
+            this.calculator.setCurrency(prevCurrency);
+            return out;
+        };
+        const deltaHtml = (val, baseVal, cur, lowerIsBetter = true) => {
+            const diff = val - baseVal;
+            if (Math.abs(diff) < 0.01) return 'Baseline';
+            const cls = (lowerIsBetter ? diff < 0 : diff > 0) ? 'compare-delta-good' : 'compare-delta-bad';
+            const sign = diff > 0 ? '+' : '−';
+            return `<span class="${cls}">${sign}${fmtWith(cur, () => this.calculator.formatCurrency(Math.abs(diff)))}</span>`;
+        };
+
+        const rows = [
+            ['Loan amount', (r) => fmtWith(r.params.currency, () => this.calculator.formatCurrency(r.summary.loanAmount))],
+            ['Scheduled payment', (r) => fmtWith(r.params.currency, () => this.calculator.formatCurrency(r.summary.scheduledPayment))],
+            ['Total interest', (r) => fmtWith(r.params.currency, () => this.calculator.formatCurrency(r.summary.totalInterest))],
+            ['Upfront fees', (r) => fmtWith(r.params.currency, () => this.calculator.formatCurrency(r.summary.upfrontFee))],
+            ['Effective APR', (r) => `${r.summary.effectiveAPR.toFixed(2)}%`],
+            ['Total cost', (r) => fmtWith(r.params.currency, () => this.calculator.formatCurrency(r.summary.totalCost))],
+            ['Payoff date', (r) => r.summary.payoffDate ? r.summary.payoffDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '—'],
+            ['Payments', (r) => `${r.summary.actualNumberOfPayments} (${r.summary.scheduledNumberOfPayments} sched.)`],
+            ['Δ total cost vs. #1', (r, i) => i === 0 ? 'Baseline' : deltaHtml(r.summary.totalCost, base.totalCost, r.params.currency)]
+        ];
+
+        body.innerHTML = rows.map(([label, fn]) => `
+            <tr>
+                <td style="font-weight:500;color:var(--text-secondary)">${label}</td>
+                ${results.map((r, i) => `<td class="currency-cell">${fn(r, i)}</td>`).join('')}
+            </tr>
+        `).join('');
+
+        head.querySelectorAll('[data-sc-action]').forEach(btn => {
+            btn.addEventListener('click', () => this.handleScenarioAction(btn.dataset.scAction, btn.dataset.scId));
+        });
+
+        this.chartsManager.renderCompareCharts(results);
+    }
+
+    handleScenarioAction(action, id) {
+        const idx = this.scenarios.findIndex(s => s.id === id);
+        if (idx < 0) return;
+        const sc = this.scenarios[idx];
+
+        if (action === 'load') {
+            this.applyFormValues(sc.params);
+            this.extraPayments = (sc.extraPayments || []).map(ep => ({ ...ep }));
+            document.getElementById('advanced-terms-drawer').open = (sc.params.feeValue || 0) > 0;
+            this.syncSliders();
+            this.calculate({ silent: true, validateUI: false });
+            this.switchSection('calculator');
+            this.showToast(`Loaded "${sc.label}"`, 'success');
+        } else if (action === 'rename') {
+            const next = prompt('Scenario name:', sc.label);
+            if (next && next.trim()) {
+                this.scenarios[idx].label = next.trim();
+                this.saveScenarios();
+                this.renderCompare();
+            }
+        } else if (action === 'remove') {
+            this.scenarios.splice(idx, 1);
+            this.saveScenarios();
+            this.renderCompare();
+        }
+    }
+
+    /* Goal-Seek reverse calculators */
+    openGoalSeek() {
+        const p = this.currentParams || this.getFormValues();
+        const modal = document.getElementById('goal-seek-modal');
+        const payoffInput = document.getElementById('goal-target-date');
+        const defaultDate = new Date(p.startDate || getLocalTodayISO());
+        defaultDate.setFullYear(defaultDate.getFullYear() + Math.max(1, p.loanPeriodYears - 1));
+        payoffInput.value = `${defaultDate.getFullYear()}-${String(defaultDate.getMonth() + 1).padStart(2, '0')}-${String(defaultDate.getDate()).padStart(2, '0')}`;
+
+        document.getElementById('goal-target-payment').value = Math.round(this.scheduleManager.currentSummary?.scheduledPayment || 15000);
+        document.getElementById('goal-rate').value = p.annualInterestRate;
+        document.getElementById('goal-years').value = p.loanPeriodYears;
+        document.getElementById('goal-freq').value = p.paymentsPerYear;
+
+        this.solveGoalPayoff();
+        this.solveGoalBorrowing();
+        modal.showModal();
+    }
+
+    setGoalMode(mode) {
+        const isPayoff = mode !== 'borrowing';
+        document.querySelectorAll('[data-goal-mode]').forEach(btn => {
+            const active = btn.dataset.goalMode === (isPayoff ? 'payoff' : 'borrowing');
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', String(active));
+        });
+        document.getElementById('goal-payoff-panel').hidden = !isPayoff;
+        document.getElementById('goal-borrowing-panel').hidden = isPayoff;
+    }
+
+    cutYearsGoal(cut) {
+        const p = this.currentParams || this.getFormValues();
+        const targetYears = Math.max(1, p.loanPeriodYears - cut);
+        const targetDate = new Date(p.startDate || getLocalTodayISO());
+        targetDate.setFullYear(targetDate.getFullYear() + targetYears);
+        document.getElementById('goal-target-date').value = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+        this.solveGoalPayoff();
+    }
+
+    solveGoalPayoff() {
+        const p = this.currentParams || this.getFormValues();
+        const targetDate = document.getElementById('goal-target-date').value;
+        const resultEl = document.getElementById('goal-payoff-result');
+        const applyBtn = document.getElementById('goal-payoff-apply');
+        const sol = this.calculator.solveExtraForDate(p, targetDate);
+        this.goalPayoffSolution = sol;
+
+        if (!sol) {
+            resultEl.textContent = 'Target date is too early — choose a later payoff date.';
+            applyBtn.disabled = true;
+            return;
+        }
+        const payoffLabel = sol.payoffDate
+            ? sol.payoffDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+            : '';
+        resultEl.innerHTML = sol.recurringExtra === 0
+            ? `Your current schedule already finishes by <strong>${payoffLabel}</strong> (${sol.actualPeriods} payments).`
+            : `Add <strong>${this.calculator.formatCurrency(sol.recurringExtra)}</strong> extra per period to finish in <strong>${sol.actualPeriods} payments</strong> (${payoffLabel}) and save <strong>${this.calculator.formatCurrency(sol.interestSaved)}</strong> in interest.`;
+        applyBtn.disabled = false;
+    }
+
+    applyGoalPayoff() {
+        if (!this.goalPayoffSolution) return;
+        document.getElementById('recurring-extra').value = this.goalPayoffSolution.recurringExtra.toFixed(2);
+        this.extraPayments = [];
+        document.getElementById('goal-seek-modal').close();
+        this.calculate({ silent: true, validateUI: false });
+        this.showToast(`Applied ${this.calculator.formatCurrency(this.goalPayoffSolution.recurringExtra)}/period extra`, 'success');
+    }
+
+    solveGoalBorrowing() {
+        const payment = parseFloat(document.getElementById('goal-target-payment').value) || 0;
+        const rate = parseFloat(document.getElementById('goal-rate').value) || 0;
+        const years = parseInt(document.getElementById('goal-years').value, 10) || 1;
+        const freq = parseInt(document.getElementById('goal-freq').value, 10) || 12;
+        const pv = this.calculator.solveMaxPrincipal(payment, rate, years, freq);
+        this.goalBorrowingPrincipal = pv;
+
+        const resultEl = document.getElementById('goal-borrowing-result');
+        const applyBtn = document.getElementById('goal-borrowing-apply');
+        if (pv <= 0) {
+            resultEl.textContent = 'Enter a target payment greater than zero.';
+            applyBtn.disabled = true;
+            return;
+        }
+        resultEl.innerHTML = `Maximum borrowing power: <strong>${this.calculator.formatCurrency(pv)}</strong> at ${rate.toFixed(2)}% for ${years} yr (${FREQUENCY_LABELS[freq] || `${freq}/yr`}).`;
+        applyBtn.disabled = false;
+    }
+
+    applyGoalBorrowing() {
+        if (this.goalBorrowingPrincipal <= 0) return;
+        document.getElementById('loan-amount').value = Math.round(this.goalBorrowingPrincipal);
+        document.getElementById('interest-rate').value = document.getElementById('goal-rate').value;
+        document.getElementById('loan-period').value = document.getElementById('goal-years').value;
+        document.getElementById('payments-per-year').value = document.getElementById('goal-freq').value;
+        this.syncSliders();
+        document.getElementById('goal-seek-modal').close();
+        this.calculate({ silent: true, validateUI: false });
+        this.showToast(`Applied ${this.calculator.formatCurrency(Math.round(this.goalBorrowingPrincipal))} principal`, 'success');
+    }
+
     handleCurrencyChange(e) {
         this.calculator.setCurrency(e.target.value);
         if (this.currentParams && this.scheduleManager.currentSummary) {
             this.currentParams.currency = e.target.value;
             this.updateSummary(this.scheduleManager.currentSummary, this.currentParams, false);
             this.updateRatioStrip(this.scheduleManager.currentSummary);
+            this.updateFeePreview(this.scheduleManager.currentSummary);
             this.scheduleManager.applyFilter();
             this.refreshCharts(true);
             this.persistState(this.currentParams);
@@ -820,14 +1198,10 @@ class LoanCalculatorApp {
         const isDark = document.documentElement.dataset.theme === 'dark';
         if (isDark) delete document.documentElement.dataset.theme;
         else document.documentElement.dataset.theme = 'dark';
-
-        try {
-            localStorage.setItem(THEME_KEY, isDark ? 'light' : 'dark');
-        } catch {
-            // ignore storage errors
-        }
+        try { localStorage.setItem(THEME_KEY, isDark ? 'light' : 'dark'); } catch {}
         this.syncThemeButton();
         this.refreshCharts(true);
+        if (this.scenarios.length > 0) this.renderCompare();
     }
 
     syncThemeButton() {
@@ -843,13 +1217,11 @@ class LoanCalculatorApp {
         this.closeTermPopover();
         const target = document.getElementById(sectionId);
         if (!target) return;
-
-        document.querySelectorAll('.nav-link').forEach(l => {
-            l.classList.toggle('active', l.dataset.section === sectionId);
-        });
-        document.querySelectorAll('.section').forEach(s => {
-            s.classList.toggle('active', s.id === sectionId);
-        });
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.toggle('active', l.dataset.section === sectionId));
+        document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === sectionId));
+        if (sectionId === 'compare' && this.scenarios.length > 0) {
+            this.renderCompare();
+        }
     }
 
     handleReset() {
@@ -857,6 +1229,7 @@ class LoanCalculatorApp {
             this.loadDefaults();
             this.extraPayments = [];
             this.scheduleManager.clearExtraPayments();
+            this.scheduleManager.userSetView = false;
             this.clearErrorSummary();
             this.calculate({ silent: true, validateUI: false });
             this.showToast('Reset to defaults', 'success');
@@ -892,19 +1265,15 @@ class LoanCalculatorApp {
         if (e.key === 'Enter' && e.target.closest('#loan-form') && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) {
             if (!e.shiftKey) {
                 e.preventDefault();
-                if (e.target.classList.contains('extra-payment-input')) {
-                    this.handleExtraPaymentInput(e);
-                } else {
-                    this.calculate({ validateUI: true });
-                }
+                if (e.target.classList.contains('extra-payment-input')) this.handleExtraPaymentInput(e);
+                else this.calculate({ validateUI: true });
             }
         }
         if (e.key === 'Escape') {
             const pop = document.getElementById('term-popover');
-            if (pop && !pop.hidden) {
-                this.closeTermPopover();
-                return;
-            }
+            if (pop && !pop.hidden) { this.closeTermPopover(); return; }
+            const goalModal = document.getElementById('goal-seek-modal');
+            if (goalModal?.open) { goalModal.close(); return; }
             const modal = document.getElementById('confirm-modal');
             if (modal.open) this.closeModal();
         }
@@ -914,17 +1283,14 @@ class LoanCalculatorApp {
         const pop = document.getElementById('term-popover');
         const entry = TERM_GLOSSARY[btn.dataset.term];
         if (!pop || !entry) return;
-
         if (this.activeInfoBtn === btn && !pop.hidden) {
             this.closeTermPopover();
             return;
         }
-
         this.closeTermPopover();
         document.getElementById('term-popover-title').textContent = entry.title;
         document.getElementById('term-popover-body').textContent = entry.body;
         document.getElementById('term-popover-example').textContent = entry.example;
-
         pop.hidden = false;
         btn.setAttribute('aria-expanded', 'true');
         this.activeInfoBtn = btn;
@@ -933,12 +1299,8 @@ class LoanCalculatorApp {
         const pRect = pop.getBoundingClientRect();
         const margin = 12;
         let top = bRect.bottom + 8;
-        if (top + pRect.height > window.innerHeight - margin) {
-            top = Math.max(margin, bRect.top - pRect.height - 8);
-        }
-        let left = bRect.left - pRect.width / 2 + bRect.width / 2;
-        left = Math.min(Math.max(margin, left), window.innerWidth - pRect.width - margin);
-
+        if (top + pRect.height > window.innerHeight - margin) top = Math.max(margin, bRect.top - pRect.height - 8);
+        const left = Math.min(Math.max(margin, bRect.left - pRect.width / 2 + bRect.width / 2), window.innerWidth - pRect.width - margin);
         pop.style.top = `${Math.round(top)}px`;
         pop.style.left = `${Math.round(left)}px`;
     }
@@ -953,22 +1315,18 @@ class LoanCalculatorApp {
     }
 
     validateForm() {
-        const fieldIds = Object.keys(FIELD_LABELS);
         const errors = [];
-        for (const id of fieldIds) {
+        for (const id of Object.keys(FIELD_LABELS)) {
             const field = document.getElementById(id);
             if (!field) continue;
             const message = this.getFieldError(field);
             this.applyFieldError(field, message);
             if (message) errors.push({ id, label: FIELD_LABELS[id], message });
         }
-
         const summary = document.getElementById('form-error-summary');
         const list = document.getElementById('error-summary-list');
         if (errors.length > 0 && summary && list) {
-            list.innerHTML = errors
-                .map(err => `<li><a href="#${err.id}">${err.label}: ${err.message}</a></li>`)
-                .join('');
+            list.innerHTML = errors.map(err => `<li><a href="#${err.id}">${err.label}: ${err.message}</a></li>`).join('');
             summary.hidden = false;
             summary.focus();
             return false;
@@ -986,9 +1344,7 @@ class LoanCalculatorApp {
 
     getFieldError(field) {
         const value = field.value.trim();
-        if (field.id === 'loan-amount' && (!value || parseFloat(value) <= 0)) {
-            return 'must be greater than zero';
-        }
+        if (field.id === 'loan-amount' && (!value || parseFloat(value) <= 0)) return 'must be greater than zero';
         if (field.id === 'interest-rate') {
             const rate = parseFloat(value);
             if (value === '' || rate < 0 || rate > 100) return 'must be between 0% and 100%';
@@ -997,11 +1353,12 @@ class LoanCalculatorApp {
             const period = parseInt(value, 10);
             if (!value || period < 1 || period > 50) return 'must be between 1 and 50 years';
         }
-        if (field.id === 'start-date' && !value) {
-            return 'is required';
-        }
-        if (field.id === 'recurring-extra' && value !== '' && parseFloat(value) < 0) {
-            return 'cannot be negative';
+        if (field.id === 'start-date' && !value) return 'is required';
+        if (field.id === 'recurring-extra' && value !== '' && parseFloat(value) < 0) return 'cannot be negative';
+        if (field.id === 'fee-value' && value !== '') {
+            const fee = parseFloat(value);
+            if (fee < 0) return 'cannot be negative';
+            if (document.getElementById('fee-type').value === 'pct' && fee >= 100) return 'must be below 100%';
         }
         return '';
     }
@@ -1018,10 +1375,7 @@ class LoanCalculatorApp {
         const existing = document.getElementById(errorId);
         if (existing) existing.remove();
 
-        const descTokens = (field.getAttribute('aria-describedby') || '')
-            .split(/\s+/)
-            .filter(id => id && id !== errorId);
-
+        const descTokens = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== errorId);
         if (message) {
             field.classList.add('error');
             field.setAttribute('aria-invalid', 'true');
@@ -1035,7 +1389,6 @@ class LoanCalculatorApp {
             field.classList.remove('error');
             field.removeAttribute('aria-invalid');
         }
-
         if (descTokens.length > 0) field.setAttribute('aria-describedby', descTokens.join(' '));
         else field.removeAttribute('aria-describedby');
     }
