@@ -14,7 +14,6 @@ const STORAGE_KEY = 'loan-calc-state';
 const SCENARIOS_KEY = 'loan-calc-scenarios';
 const THEME_KEY = 'loan-calc-theme';
 const PALETTE_KEY = 'loan-calc-palette';
-const INTRO_SEEN_KEY = 'loan-calc-intro-seen';
 const MAX_SCENARIOS = 3;
 
 const PALETTE_ICON_COLORS = {
@@ -180,14 +179,7 @@ class LoanCalculatorApp {
     }
 
     init() {
-        let introSeen = false;
-        try { introSeen = sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch {}
-        if (introSeen) {
-            const overlay = document.getElementById('loader-overlay');
-            if (overlay) overlay.hidden = true;
-        } else {
-            this.initLoader();
-        }
+        this.initLoader();
 
         this.bindEvents();
         this.syncThemeButton();
@@ -226,7 +218,6 @@ class LoanCalculatorApp {
             cancelAnimationFrame(rafId);
             document.removeEventListener('keydown', onLoaderEsc);
             overlay.removeEventListener('mousemove', onMove);
-            try { sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch {}
             overlay.classList.add('is-leaving');
             setTimeout(() => { overlay.hidden = true; }, 280);
         };
@@ -305,6 +296,17 @@ class LoanCalculatorApp {
                 this.switchSection(e.currentTarget.dataset.section);
             });
         });
+
+        document.querySelectorAll('.footer-link[data-section]').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                this.switchSection(e.currentTarget.dataset.section);
+                window.scrollTo({ top: 0, behavior: this.reducedMotion ? 'auto' : 'smooth' });
+            });
+        });
+        document.getElementById('footer-goal-seek')?.addEventListener('click', () => this.openGoalSeek());
+        document.getElementById('footer-print')?.addEventListener('click', () => this.openPrintModal());
+        document.getElementById('footer-replay-intro')?.addEventListener('click', () => this.initLoader());
 
         // Schedule view toggle, filter, & bulk extra editor
         document.querySelectorAll('[data-schedule-view]').forEach(btn => {
