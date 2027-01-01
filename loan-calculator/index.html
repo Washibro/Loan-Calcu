@@ -563,56 +563,89 @@
         <section id="about" class="section" aria-labelledby="about-title">
             <div class="about-content">
                 <h2 id="about-title">About</h2>
-                <p class="about-lead">Models fixed-rate loans with the same PMT, IPMT, and PPMT equations used in spreadsheets, across five currencies.</p>
+                <p class="about-lead">Models fixed-rate loans with spreadsheet-compatible PMT, IPMT, and PPMT equations, upfront fees and Effective APR, goal-seek solvers, and side-by-side scenario comparison across five currencies.</p>
                 <div class="about-actions">
                     <button type="button" id="replay-intro-btn" class="btn btn-secondary btn-sm">Replay intro animation</button>
                 </div>
 
                 <div class="about-grid">
                     <article class="about-card">
-                        <h3>Amortization math</h3>
-                        <p>Matches Excel's PMT formula, including zero-interest handling and final-payment balance adjustment.</p>
+                        <h3>Amortization &amp; milestones</h3>
+                        <p>Matches Excel's PMT formula with zero-interest handling, final-payment capping, and automatic Crossover, 50% interest, and 50% balance milestones.</p>
                     </article>
                     <article class="about-card">
-                        <h3>Extra principal</h3>
-                        <p>Enter additional principal on any payment row to see payoff count and total interest update.</p>
+                        <h3>Extra principal &amp; bulk edits</h3>
+                        <p>Add recurring extra payments, override any period (including 0 to skip), or apply ranges and intervals with the Bulk extra toolbar.</p>
                     </article>
                     <article class="about-card">
-                        <h3>Five currencies</h3>
-                        <p>Switch display formatting between BDT, USD, EUR, GBP, and INR without recalculating terms.</p>
+                        <h3>Compare &amp; goal-seek</h3>
+                        <p>Pin up to 3 loan offers in Compare to inspect cost deltas and payoff curves, or solve target payoff dates and borrowing power (PV) directly.</p>
                     </article>
                     <article class="about-card">
-                        <h3>Exports</h3>
-                        <p>Download the full schedule as CSV, print with a dedicated stylesheet, or save as PDF.</p>
+                        <h3>Upfront fees &amp; effective APR</h3>
+                        <p>Include flat or percentage origination fees to see true total cost and fee-adjusted Effective APR solved via IRR.</p>
+                    </article>
+                    <article class="about-card">
+                        <h3>Currencies &amp; themes</h3>
+                        <p>Format BDT and INR with Lakh/Crore grouping alongside USD, EUR, and GBP, across 4 palettes in light and dark frosted glass.</p>
+                    </article>
+                    <article class="about-card">
+                        <h3>Views, exports &amp; sharing</h3>
+                        <p>Switch between Balance, Yearly, Cumulative, and Yearly summary views; share URL links or export to CSV, print, and PDF.</p>
                     </article>
                 </div>
 
                 <div class="about-formulas">
-                    <h3>Formulas</h3>
+                    <h3>How the numbers are calculated</h3>
+                    <p class="about-formulas-intro">Each calculation builds on the one before it. Here is every formula in plain language with a quick example.</p>
                     <dl class="formula-list">
-                        <div>
-                            <dt>Periodic rate</dt>
-                            <dd>Annual interest rate / Payments per year</dd>
+                        <div class="formula-item">
+                            <dt>1. Periodic interest rate (r)</dt>
+                            <dd class="formula-eq">r = (Annual rate &divide; 100) &divide; Payments per year</dd>
+                            <dd class="formula-desc">Turns your yearly rate into the rate charged for a single payment period.</dd>
+                            <dd class="formula-example">Example: 12% per year paid monthly = 0.12 &divide; 12 = 1% per month.</dd>
                         </div>
-                        <div>
-                            <dt>Scheduled count</dt>
-                            <dd>Loan period (years) &times; Payments per year</dd>
+                        <div class="formula-item">
+                            <dt>2. Total scheduled payments (n)</dt>
+                            <dd class="formula-eq">n = Loan years &times; Payments per year</dd>
+                            <dd class="formula-desc">Counts how many bills you will pay if you never add anything extra.</dd>
+                            <dd class="formula-example">Example: a 5-year monthly loan has 5 &times; 12 = 60 payments.</dd>
                         </div>
-                        <div>
-                            <dt>Scheduled payment</dt>
-                            <dd>PMT(periodic rate, scheduled count, loan amount)</dd>
+                        <div class="formula-item">
+                            <dt>3. Fixed payment per period (PMT)</dt>
+                            <dd class="formula-eq">PMT = Loan &times; [r(1 + r)<sup>n</sup>] &divide; [(1 + r)<sup>n</sup> &minus; 1]</dd>
+                            <dd class="formula-desc">The steady payment that pays off both loan and interest to zero right on schedule. At 0% interest, it is simply Loan &divide; n.</dd>
+                            <dd class="formula-example">Example: ৳5,00,000 at 11.5% for 5 years monthly = ৳10,996.30/mo.</dd>
                         </div>
-                        <div>
-                            <dt>Interest per period</dt>
-                            <dd>Beginning balance &times; Periodic rate</dd>
+                        <div class="formula-item">
+                            <dt>4. Interest this period</dt>
+                            <dd class="formula-eq">Interest = Starting balance &times; Periodic rate (r)</dd>
+                            <dd class="formula-desc">The fee charged on what you still owe this period. It shrinks every time your balance drops.</dd>
+                            <dd class="formula-example">Example: owing ৳5,00,000 at 1%/mo means ৳5,000 goes to interest first.</dd>
                         </div>
-                        <div>
-                            <dt>Principal per period</dt>
-                            <dd>Total payment &minus; Interest</dd>
+                        <div class="formula-item">
+                            <dt>5. Principal this period</dt>
+                            <dd class="formula-eq">Principal = (Fixed payment + Extra) &minus; Interest</dd>
+                            <dd class="formula-desc">Everything left after interest reduces your actual debt. Any extra payment goes 100% toward principal.</dd>
+                            <dd class="formula-example">Example: paying ৳10,996 with ৳4,792 interest cuts your debt by ৳6,204.</dd>
                         </div>
-                        <div>
-                            <dt>Ending balance</dt>
-                            <dd>Beginning balance &minus; Principal</dd>
+                        <div class="formula-item">
+                            <dt>6. Ending balance</dt>
+                            <dd class="formula-eq">Ending balance = Starting balance &minus; Principal</dd>
+                            <dd class="formula-desc">What you still owe after this payment. It becomes next period&rsquo;s starting balance until it hits zero.</dd>
+                            <dd class="formula-example">On the final payment, principal is capped so you never overpay.</dd>
+                        </div>
+                        <div class="formula-item">
+                            <dt>7. Effective APR (including fees)</dt>
+                            <dd class="formula-eq">Find r where (Loan &minus; Fee) = sum of Payment &divide; (1 + r)<sup>t</sup></dd>
+                            <dd class="formula-desc">Upfront fees mean you walk away with less cash than the face amount, so your real yearly rate is higher than the quoted rate.</dd>
+                            <dd class="formula-example">Solved automatically with Newton-Raphson (and bisection fallback) and annualized as r &times; Payments/yr.</dd>
+                        </div>
+                        <div class="formula-item">
+                            <dt>8. Borrowing power (PV)</dt>
+                            <dd class="formula-eq">Max loan = Payment &times; [1 &minus; (1 + r)<sup>&minus;n</sup>] &divide; r</dd>
+                            <dd class="formula-desc">Runs the payment formula backward to show the largest loan your comfortable monthly budget can afford. At 0%, it is Payment &times; n.</dd>
+                            <dd class="formula-example">Example: ৳20,000/mo at 11.5% for 5 years supports roughly ৳9,09,396.</dd>
                         </div>
                     </dl>
                 </div>
