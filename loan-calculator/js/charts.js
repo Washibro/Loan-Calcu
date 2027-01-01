@@ -1,7 +1,32 @@
 /**
  * Loan Calculator - Charts Module
- * Uses Chart.js for payment breakdown and loan balance visualizations
+ * Uses Chart.js for loan balance and payment breakdown visualizations
  */
+
+const CENTER_TEXT_PLUGIN = {
+    id: 'centerText',
+    afterDraw(chart) {
+        const meta = chart.$centerText;
+        if (!meta || !chart.chartArea) return;
+        const { left, right, top, bottom } = chart.chartArea;
+        const x = (left + right) / 2;
+        const y = (top + bottom) / 2;
+        const ctx = chart.ctx;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.font = '500 20px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#171717';
+        ctx.fillText(meta.value, x, y - 6);
+
+        ctx.font = '400 11px Inter, sans-serif';
+        ctx.fillStyle = '#737373';
+        ctx.fillText(meta.label, x, y + 14);
+        ctx.restore();
+    }
+};
 
 export class ChartsManager {
     constructor(calculator) {
@@ -9,28 +34,21 @@ export class ChartsManager {
         this.breakdownChart = null;
         this.balanceChart = null;
         this.colors = {
-            primary: '#10B981',
-            secondary: '#EF4444',
-            accent: '#F59E0B',
-            info: '#3B82F6',
-            gray: '#9CA3AF'
+            accent: '#047857',
+            accentFill: 'rgba(4, 120, 87, 0.08)',
+            interest: '#b91c1c',
+            grid: 'rgba(23, 23, 23, 0.06)',
+            tick: '#737373',
+            tooltipBg: '#171717'
         };
+        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
-    /**
-     * Initialize or update charts
-     * @param {Array} schedule - Payment schedule
-     * @param {Object} summary - Loan summary
-     */
     updateCharts(schedule, summary) {
-        this.renderBreakdownChart(summary);
         this.renderBalanceChart(schedule);
+        this.renderBreakdownChart(summary);
     }
 
-    /**
-     * Render payment breakdown doughnut chart
-     * @param {Object} summary - Loan summary
-     */
     renderBreakdownChart(summary) {
         const ctx = document.getElementById('breakdown-chart');
         if (!ctx) return;
@@ -41,121 +59,83 @@ export class ChartsManager {
 
         if (totalPaid === 0) {
             this.clearChart('breakdown-chart');
+            this.updateLegend(0, 0, 0, 0, 0);
             return;
         }
 
-        const principalPercent = ((totalPrincipal / totalPaid) * 100).toFixed(1);
-        const interestPercent = ((totalInterest / totalPaid) * 100).toFixed(1);
+        const principalPct = ((totalPrincipal / totalPaid) * 100).toFixed(1);
+        const interestPct = ((totalInterest / totalPaid) * 100).toFixed(1);
+        this.updateLegend(totalPrincipal, totalInterest, totalPaid, principalPct, interestPct);
+
+        if (!Chart.registry.getPlugin('centerText')) {
+            Chart.register(CENTER_TEXT_PLUGIN);
+        }
 
         const data = {
             labels: ['Principal', 'Interest'],
             datasets: [{
                 data: [totalPrincipal, totalInterest],
-                backgroundColor: [
-                    this.colors.primary,
-                    this.colors.secondary
-                ],
-                borderWidth: 0,
-                hoverOffset: 8
+                backgroundColor: [this.colors.accent, this.colors.interest],
+                borderColor: '#ffffff',
+                borderWidth: 2,
+                hoverOffset: 4
             }]
         };
 
         const options = {
             responsive: true,
-            maintainAspectRatio: true,
-            cutout: '70%',
+            maintainAspectRatio: false,
+            cutout: '72%',
             plugins: {
-                legend: {
-                    display: false
-                },
+                legend: { display: false },
                 tooltip: {
-                    enabled: true,
-                    backgroundColor: '#1F2937',
-                    titleColor: '#FFFFFF',
-                    bodyColor: '#FFFFFF',
-                    padding: 12,
+                    backgroundColor: this.colors.tooltipBg,
+                    titleColor: '#fafafa',
+                    bodyColor: '#fafafa',
+                    padding: 10,
                     cornerRadius: 8,
+                    displayColors: true,
                     callbacks: {
                         label: (context) => {
-                            const value = context.raw;
-                            const percent = ((value / totalPaid) * 100).toFixed(1);
-                            return `${context.label}: ${this.calculator.formatCurrency(value)} (${percent}%)`;
+                            const pct = ((context.raw / totalPaid) * 100).toFixed(1);
+                            return `${context.label}: ${this.calculator.formatCurrency(context.raw)} (${pct}%)`;
                         }
                     }
                 }
             },
             animation: {
-                animateRotate: true,
-                animateScale: true,
-                duration: 800,
+                duration: this.reducedMotion ? 0 : 220,
                 easing: 'easeOutQuart'
             }
         };
 
         if (this.breakdownChart) {
             this.breakdownChart.data = data;
+            this.breakdownChart.$centerText = { value: `${principalPct}%`, label: 'principal' };
             this.breakdownChart.update();
         } else {
-            this.breakdownChart = new Chart(ctx, {
-                type: 'doughnut',
-                data: data,
-                options: options
-            });
+            this.breakdownChart = new Chart(ctx, { type: 'doughnut', data, options });
+            this.breakdownChart.$centerText = { value: `${principalPct}%`, label: 'principal' };
+            this.breakdownChart.draw();
         }
-
-        // Update center text if we add a custom plugin
-        this.updateBreakdownCenterText(totalPaid, principalPercent, interestPercent);
     }
 
-    /**
-     * Update center text of doughnut chart
-     */
-    updateBreakdownCenterText(totalPaid, principalPercent, interestPercent) {
-        // We'll use a custom plugin for center text
-        if (!this.breakdownChart) return;
-
-        const plugin = {
-            id: 'centerText',
-            afterDraw: (chart) => {
-                const { ctx, chartArea: { left, right, top, bottom } } = chart;
-                const centerX = (left + right) / 2;
-                const centerY = (top + bottom) / 2;
-
-                ctx.save();
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                // Total label
-                ctx.font = '500 12px Inter, sans-serif';
-                ctx.fillStyle = '#6B7280';
-                ctx.fillText('Total Paid', centerX, centerY - 16);
-
-                // Total amount
-                ctx.font = '700 22px "JetBrains Mono", monospace';
-                ctx.fillStyle = '#111827';
-                ctx.fillText(this.calculator.formatCurrency(totalPaid), centerX, centerY + 10);
-
-                // Percentages
-                ctx.font = '400 11px Inter, sans-serif';
-                ctx.fillStyle = this.colors.primary;
-                ctx.fillText(`Principal: ${principalPercent}%`, centerX, centerY + 40);
-                ctx.fillStyle = this.colors.secondary;
-                ctx.fillText(`Interest: ${interestPercent}%`, centerX, centerY + 56);
-
-                ctx.restore();
-            }
+    updateLegend(principal, interest, total, principalPct, interestPct) {
+        const setText = (id, text) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = text;
         };
-
-        // Register plugin if not already registered
-        if (!Chart.registry.getPlugin('centerText')) {
-            Chart.register(plugin);
+        if (total === 0) {
+            setText('legend-principal', '—');
+            setText('legend-interest', '—');
+            setText('legend-total', '—');
+            return;
         }
+        setText('legend-principal', `${this.calculator.formatCurrency(principal)} (${principalPct}%)`);
+        setText('legend-interest', `${this.calculator.formatCurrency(interest)} (${interestPct}%)`);
+        setText('legend-total', this.calculator.formatCurrency(total));
     }
 
-    /**
-     * Render loan balance line chart
-     * @param {Array} schedule - Payment schedule
-     */
     renderBalanceChart(schedule) {
         const ctx = document.getElementById('balance-chart');
         if (!ctx) return;
@@ -165,24 +145,22 @@ export class ChartsManager {
             return;
         }
 
-        // Sample data points for performance (max 50 points)
-        const maxPoints = 50;
+        const maxPoints = 60;
         const step = Math.max(1, Math.ceil(schedule.length / maxPoints));
-        const sampledData = [];
+        const sampled = [];
 
         for (let i = 0; i < schedule.length; i += step) {
             const row = schedule[i];
-            sampledData.push({
+            sampled.push({
                 x: row.paymentNumber,
                 y: row.endingBalance,
                 date: this.calculator.formatDate(row.paymentDate)
             });
         }
 
-        // Always include the last point
         const lastRow = schedule[schedule.length - 1];
-        if (lastRow && sampledData[sampledData.length - 1].x !== lastRow.paymentNumber) {
-            sampledData.push({
+        if (lastRow && sampled[sampled.length - 1].x !== lastRow.paymentNumber) {
+            sampled.push({
                 x: lastRow.paymentNumber,
                 y: lastRow.endingBalance,
                 date: this.calculator.formatDate(lastRow.paymentDate)
@@ -191,48 +169,41 @@ export class ChartsManager {
 
         const data = {
             datasets: [{
-                label: 'Loan Balance',
-                data: sampledData.map(d => ({ x: d.x, y: d.y })),
-                borderColor: this.colors.primary,
-                backgroundColor: this.hexToRgba(this.colors.primary, 0.1),
+                label: 'Remaining balance',
+                data: sampled.map(d => ({ x: d.x, y: d.y })),
+                borderColor: this.colors.accent,
+                backgroundColor: this.colors.accentFill,
                 borderWidth: 2,
                 fill: true,
-                tension: 0.3,
+                tension: 0.2,
                 pointRadius: 0,
-                pointHoverRadius: 6,
-                pointBackgroundColor: this.colors.primary,
-                pointBorderColor: '#FFFFFF',
+                pointHoverRadius: 4,
+                pointBackgroundColor: this.colors.accent,
+                pointBorderColor: '#ffffff',
                 pointBorderWidth: 2
             }]
         };
 
         const options = {
             responsive: true,
-            maintainAspectRatio: true,
-            interaction: {
-                mode: 'index',
-                intersect: false
-            },
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: {
-                    display: false
-                },
+                legend: { display: false },
                 tooltip: {
-                    enabled: true,
-                    backgroundColor: '#1F2937',
-                    titleColor: '#FFFFFF',
-                    bodyColor: '#FFFFFF',
-                    padding: 12,
+                    backgroundColor: this.colors.tooltipBg,
+                    titleColor: '#fafafa',
+                    bodyColor: '#fafafa',
+                    padding: 10,
                     cornerRadius: 8,
+                    displayColors: false,
                     callbacks: {
                         title: (items) => {
                             const item = items[0];
-                            const dataPoint = sampledData.find(d => d.x === item.parsed.x);
-                            return dataPoint ? `Payment ${dataPoint.x} (${dataPoint.date})` : '';
+                            const point = sampled.find(d => d.x === item.parsed.x);
+                            return point ? `Period ${point.x} (${point.date})` : '';
                         },
-                        label: (context) => {
-                            return `Balance: ${this.calculator.formatCurrency(context.parsed.y)}`;
-                        }
+                        label: (context) => `Balance: ${this.calculator.formatCurrency(context.parsed.y)}`
                     }
                 }
             },
@@ -240,105 +211,60 @@ export class ChartsManager {
                 x: {
                     type: 'linear',
                     position: 'bottom',
-                    title: {
-                        display: true,
-                        text: 'Payment Number',
-                        color: '#6B7280',
-                        font: { size: 12, weight: '500' }
-                    },
-                    grid: {
-                        color: '#E5E7EB',
-                        drawBorder: false
-                    },
+                    border: { display: false },
+                    grid: { display: false },
                     ticks: {
-                        color: '#9CA3AF',
-                        font: { size: 11 }
+                        color: this.colors.tick,
+                        font: { size: 11, family: '"JetBrains Mono", monospace' },
+                        maxTicksLimit: 8
                     }
                 },
                 y: {
-                    title: {
-                        display: true,
-                        text: 'Balance',
-                        color: '#6B7280',
-                        font: { size: 12, weight: '500' }
-                    },
-                    grid: {
-                        color: '#E5E7EB',
-                        drawBorder: false
-                    },
+                    beginAtZero: true,
+                    border: { display: false },
+                    grid: { color: this.colors.grid },
                     ticks: {
-                        color: '#9CA3AF',
+                        color: this.colors.tick,
                         font: { size: 11, family: '"JetBrains Mono", monospace' },
-                        callback: (value) => this.calculator.formatCurrency(value, false)
-                    },
-                    beginAtZero: true
+                        maxTicksLimit: 6,
+                        callback: (value) => this.calculator.formatCurrency(value)
+                    }
                 }
             },
             animation: {
-                duration: 1000,
+                duration: this.reducedMotion ? 0 : 250,
                 easing: 'easeOutQuart'
             }
         };
 
         if (this.balanceChart) {
             this.balanceChart.data = data;
+            this.balanceChart.options.scales.y.ticks.callback = (value) => this.calculator.formatCurrency(value);
             this.balanceChart.update();
         } else {
-            this.balanceChart = new Chart(ctx, {
-                type: 'line',
-                data: data,
-                options: options
-            });
+            this.balanceChart = new Chart(ctx, { type: 'line', data, options });
         }
     }
 
-    /**
-     * Clear a chart
-     * @param {string} canvasId - Canvas element ID
-     */
     clearChart(canvasId) {
         const ctx = document.getElementById(canvasId);
         if (!ctx) return;
 
-        const chart = canvasId === 'breakdown-chart' ? this.breakdownChart : this.balanceChart;
+        const isBreakdown = canvasId === 'breakdown-chart';
+        const chart = isBreakdown ? this.breakdownChart : this.balanceChart;
         if (chart) {
             chart.destroy();
-            if (canvasId === 'breakdown-chart') {
+            if (isBreakdown) {
                 this.breakdownChart = null;
             } else {
                 this.balanceChart = null;
             }
         }
-
-        // Clear canvas
-        const context = ctx.getContext('2d');
-        context.clearRect(0, 0, ctx.width, ctx.height);
+        ctx.getContext('2d').clearRect(0, 0, ctx.width, ctx.height);
     }
 
-    /**
-     * Destroy all charts
-     */
     destroy() {
-        if (this.breakdownChart) {
-            this.breakdownChart.destroy();
-            this.breakdownChart = null;
-        }
-        if (this.balanceChart) {
-            this.balanceChart.destroy();
-            this.balanceChart = null;
-        }
-    }
-
-    /**
-     * Convert hex color to rgba
-     * @param {string} hex - Hex color
-     * @param {number} alpha - Alpha value
-     * @returns {string} RGBA color
-     */
-    hexToRgba(hex, alpha) {
-        const r = parseInt(hex.slice(1, 3), 16);
-        const g = parseInt(hex.slice(3, 5), 16);
-        const b = parseInt(hex.slice(5, 7), 16);
-        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        this.clearChart('breakdown-chart');
+        this.clearChart('balance-chart');
     }
 }

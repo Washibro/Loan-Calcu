@@ -179,7 +179,8 @@ export class LoanCalculator {
             totalEarlyPayments: totalExtraPayments,
             totalInterest: totalInterest,
             totalPrincipal: totalPrincipal,
-            loanAmount: loanAmount
+            loanAmount: loanAmount,
+            paymentsPerYear: paymentsPerYear
         };
 
         return { schedule, summary };
