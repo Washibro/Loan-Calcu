@@ -125,6 +125,9 @@
     </header>
 
     <main class="main">
+        <!-- Print-only report header (populated right before print/PDF) -->
+        <div id="print-report-header" class="print-report-header" aria-hidden="true"></div>
+
         <!-- Calculator Section -->
         <section id="calculator" class="section active" aria-labelledby="input-title">
             <div class="dashboard">
@@ -449,6 +452,19 @@
                             </dl>
                         </div>
                     </div>
+
+                    <!-- Print-only crisp chart snapshots (populated before print/PDF) -->
+                    <div id="print-charts" class="print-charts" aria-hidden="true">
+                        <figure class="print-chart-box print-chart-wide">
+                            <figcaption id="print-main-chart-caption">Balance over time</figcaption>
+                            <img id="print-main-chart-img" alt="">
+                        </figure>
+                        <figure class="print-chart-box">
+                            <figcaption>Payment breakdown</figcaption>
+                            <img id="print-breakdown-chart-img" alt="">
+                            <div id="print-breakdown-legend" class="print-breakdown-legend"></div>
+                        </figure>
+                    </div>
                 </div>
             </div>
         </section>
@@ -738,6 +754,23 @@
                 <div class="modal-actions">
                     <button type="button" id="goal-borrowing-apply" class="btn btn-primary btn-sm" disabled>Apply to calculator</button>
                 </div>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Print / PDF options modal -->
+    <dialog id="print-modal" class="modal" aria-labelledby="print-modal-title">
+        <div class="modal-content">
+            <div class="term-popover-header">
+                <h3 id="print-modal-title">Print / Save PDF</h3>
+                <button type="button" id="print-modal-close" class="toast-close" aria-label="Close print options">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <p class="modal-note">Includes your loan summary, milestones, and crisp chart snapshots formatted for white paper. In the browser dialog, choose <strong>Save as PDF</strong>.</p>
+            <div class="print-option-list">
+                <button type="button" id="print-summary-btn" class="btn btn-secondary">Summary &amp; graphs (1 page)</button>
+                <button type="button" id="print-full-btn" class="btn btn-primary">Full report (+ payment schedule)</button>
             </div>
         </div>
     </dialog>

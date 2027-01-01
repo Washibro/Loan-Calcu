@@ -93,6 +93,13 @@ export class ChartsManager {
         this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
+    getAreaGradient(ctx, color, topAlpha = 0.24) {
+        const g = ctx.createLinearGradient(0, 0, 0, 290);
+        g.addColorStop(0, this.withAlpha(color, topAlpha));
+        g.addColorStop(1, this.withAlpha(color, 0.01));
+        return g;
+    }
+
     getThemeColors() {
         const cs = getComputedStyle(document.documentElement);
         const read = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
@@ -410,10 +417,10 @@ export class ChartsManager {
                     label: 'Cumulative principal',
                     data: sampled.map(d => ({ x: d.x, y: d.cumPrincipal })),
                     borderColor: colors.accent,
-                    backgroundColor: colors.accentFill,
-                    borderWidth: 2,
+                    backgroundColor: (c) => this.getAreaGradient(c.chart.ctx, colors.accent, 0.22),
+                    borderWidth: 2.2,
                     fill: true,
-                    tension: 0.2,
+                    tension: 0.25,
                     pointRadius: 0,
                     pointHoverRadius: 4,
                     pointBackgroundColor: colors.accent,
@@ -484,10 +491,10 @@ export class ChartsManager {
                     label: 'Remaining balance',
                     data: sampled.map(d => ({ x: d.x, y: d.balance })),
                     borderColor: colors.accent,
-                    backgroundColor: colors.accentFill,
-                    borderWidth: 2,
+                    backgroundColor: (c) => this.getAreaGradient(c.chart.ctx, colors.accent, 0.22),
+                    borderWidth: 2.2,
                     fill: true,
-                    tension: 0.2,
+                    tension: 0.25,
                     pointRadius: 0,
                     pointHoverRadius: 4,
                     pointBackgroundColor: colors.accent,
@@ -707,6 +714,26 @@ export class ChartsManager {
             this.compareBalanceChart.update('none');
         } else {
             this.compareBalanceChart = new Chart(balCtx, balConfig);
+        }
+    }
+
+    /**
+     * Render crisp light-paper PNG snapshots of both charts for PDF/print output.
+     * Temporarily uses light ink colors if dark mode is active, then restores.
+     */
+    getPrintSnapshots(schedule, summary, opts = {}) {
+        const wasDark = document.documentElement.dataset.theme === 'dark';
+        if (wasDark) delete document.documentElement.dataset.theme;
+        try {
+            this.updateCharts(schedule, summary, { ...opts, instant: true });
+            const mainImg = this.mainChart ? this.mainChart.toBase64Image('image/png', 1) : '';
+            const breakdownImg = this.breakdownChart ? this.breakdownChart.toBase64Image('image/png', 1) : '';
+            return { mainImg, breakdownImg };
+        } finally {
+            if (wasDark) {
+                document.documentElement.dataset.theme = 'dark';
+                this.updateCharts(schedule, summary, { ...opts, instant: true });
+            }
         }
     }
 

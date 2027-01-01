@@ -334,16 +334,17 @@ class LoanCalculatorApp {
         });
         document.getElementById('goal-borrowing-apply').addEventListener('click', () => this.applyGoalBorrowing());
 
-        // Exports
+        // Exports & Print / PDF
         document.getElementById('download-csv-btn').addEventListener('click', () => {
             if (this.currentParams) this.scheduleManager.exportCSV(this.currentParams);
         });
-        document.getElementById('print-btn').addEventListener('click', () => {
-            if (this.currentParams) this.scheduleManager.printReport(this.currentParams);
-        });
-        document.getElementById('download-pdf-btn').addEventListener('click', () => {
-            this.scheduleManager.exportPDF();
-        });
+        document.getElementById('print-btn').addEventListener('click', () => this.openPrintModal());
+        document.getElementById('download-pdf-btn').addEventListener('click', () => this.openPrintModal());
+        document.getElementById('print-modal-close').addEventListener('click', () => document.getElementById('print-modal').close());
+        document.getElementById('print-summary-btn').addEventListener('click', () => this.runPrint('summary'));
+        document.getElementById('print-full-btn').addEventListener('click', () => this.runPrint('full'));
+        window.addEventListener('beforeprint', () => this.preparePrintReport());
+        window.addEventListener('afterprint', () => this.cleanupPrintReport());
 
         document.getElementById('modal-cancel').addEventListener('click', () => this.closeModal());
         document.getElementById('modal-confirm').addEventListener('click', () => this.confirmModal());
@@ -1185,6 +1186,84 @@ class LoanCalculatorApp {
         }
     }
 
+    openPrintModal() {
+        document.getElementById('print-modal').showModal();
+    }
+
+    preparePrintReport() {
+        const p = this.currentParams;
+        const s = this.scheduleManager.currentSummary;
+        if (!p || !s) return;
+
+        const header = document.getElementById('print-report-header');
+        if (header) {
+            const generated = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+            const freq = FREQUENCY_LABELS[p.paymentsPerYear] || `${p.paymentsPerYear}/yr`;
+            const startStr = p.startDate ? this.calculator.formatDate(new Date(p.startDate)) : '—';
+            const terms = [
+                ['Loan amount', this.calculator.formatCurrency(s.loanAmount)],
+                ['Interest rate', `${p.annualInterestRate.toFixed(2)}%${s.upfrontFee > 0 ? ` (Eff. ${s.effectiveAPR.toFixed(2)}%)` : ''}`],
+                ['Term & frequency', `${p.loanPeriodYears} yr · ${freq}`],
+                ['First payment', startStr],
+                ['Scheduled payment', this.calculator.formatCurrency(s.scheduledPayment)],
+                ['Upfront fees', this.calculator.formatCurrency(s.upfrontFee || 0)],
+                ['Extra / period', this.calculator.formatCurrency(p.recurringExtra || 0)],
+                ['Total cost', this.calculator.formatCurrency(s.totalCost)]
+            ];
+            header.innerHTML = `
+                <div class="print-header-top">
+                    <h1>Loan Repayment Report${p.lenderName ? ` — ${escapeHtml(p.lenderName)}` : ''}</h1>
+                    <span class="print-header-date">Generated ${generated}</span>
+                </div>
+                <div class="print-terms-grid">
+                    ${terms.map(([l, v]) => `<div><span class="print-term-label">${l}</span><span class="print-term-val">${v}</span></div>`).join('')}
+                </div>
+            `;
+        }
+
+        const snaps = this.chartsManager.getPrintSnapshots(this.scheduleManager.currentSchedule, s, {
+            baselineSchedule: this.baselineSchedule,
+            mode: this.chartMode,
+            showBaseline: this.showBaseline
+        });
+        const mainImg = document.getElementById('print-main-chart-img');
+        const brkImg = document.getElementById('print-breakdown-chart-img');
+        const mainCap = document.getElementById('print-main-chart-caption');
+        if (mainImg && snaps.mainImg) mainImg.src = snaps.mainImg;
+        if (brkImg && snaps.breakdownImg) brkImg.src = snaps.breakdownImg;
+        if (mainCap) {
+            mainCap.textContent = this.chartMode === 'yearly'
+                ? 'Yearly breakdown'
+                : this.chartMode === 'cumulative' ? 'Cumulative paid' : 'Balance over time';
+        }
+        const printLegend = document.getElementById('print-breakdown-legend');
+        const liveLegend = document.getElementById('breakdown-legend');
+        if (printLegend && liveLegend) {
+            printLegend.innerHTML = liveLegend.innerHTML.replace(/\s+id="[^"]*"/g, '');
+        }
+    }
+
+    cleanupPrintReport() {
+        document.body.classList.remove('print-summary-only', 'print-include-schedule');
+    }
+
+    runPrint(mode) {
+        document.getElementById('print-modal').close();
+        document.body.classList.remove('print-summary-only', 'print-include-schedule');
+        document.body.classList.add(mode === 'full' ? 'print-include-schedule' : 'print-summary-only');
+        this.preparePrintReport();
+
+        const originalTitle = document.title;
+        document.title = `Loan Report - ${this.currentParams?.lenderName || 'Loan Calculator'}`;
+        requestAnimationFrame(() => {
+            window.print();
+            setTimeout(() => {
+                document.title = originalTitle;
+                this.cleanupPrintReport();
+            }, 500);
+        });
+    }
+
     async copyShareLink() {
         try {
             await navigator.clipboard.writeText(window.location.href);
@@ -1274,6 +1353,8 @@ class LoanCalculatorApp {
             if (pop && !pop.hidden) { this.closeTermPopover(); return; }
             const goalModal = document.getElementById('goal-seek-modal');
             if (goalModal?.open) { goalModal.close(); return; }
+            const printModal = document.getElementById('print-modal');
+            if (printModal?.open) { printModal.close(); return; }
             const modal = document.getElementById('confirm-modal');
             if (modal.open) this.closeModal();
         }

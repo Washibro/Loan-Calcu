@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/assets/calculator-coin.gif" alt="Loan Calculator animated calculator and coin emblem" width="400">
+</p>
+
 # Loan Calculator
 
 A static, zero-dependency loan amortization calculator and repayment ledger built with vanilla HTML, CSS, and ES6 JavaScript. Enter your loan terms (or pick a preset), model recurring or one-off extra principal payments, see how much interest and time you save in real time, and export the full payment schedule directly from the browser.
@@ -47,9 +51,9 @@ Borrowers often only see a single monthly payment number from a lender. This app
   - **`Balance` / `Yearly` / `Cumulative`:** Shaded savings wedge (`fill: '-1'`) vs. dashed baseline, inline **Crossover** hairline marker, and clickable **Yearly** stacked bar that jumps to that year in the schedule.
   - **Payment breakdown:** Doughnut chart splitting `Principal`, `Extra principal`, `Interest`, and `Upfront fees` with dynamic `centerText` percentage.
 - **Yearly Summary & Period Schedule:** Toggle between `Periods` and `Yearly summary` (auto-defaults to `Yearly summary` when rows `> 360`), drill into any year on click, and filter dynamically by loan year.
-- **4 Live Palettes × Light / Dark Frosted Glass:** Switch between **Private Bank** (navy & gold), **Emerald Ledger**, **Warm Paper & Brass**, and **Cobalt Precision** — persisted in `localStorage` and mirrored in the header logo, favicon, ratio bar, and charts.
+- **4 Live Palettes × Light / Dark Frosted Glass:** Switch between **Private Bank** (navy & gold), **Emerald Ledger**, **Warm Paper & Brass**, and **Cobalt Precision** — featuring an elevated hero metric card, subtle dot-grid backdrop, tinted sidebar rail, and live logo/favicon/chart recoloring persisted in `localStorage`.
 - **Accessible UX & Session-Scoped Intro:** 12 **`i`** glossary popovers, `aria-invalid` / `aria-describedby` validation, focusable `role="alert"` error summary, `Enter` / `Esc` shortcuts, `prefers-reduced-motion` / `prefers-reduced-transparency`, and a 2s interactive calculator-and-coin intro shown once per session (with **Replay intro** in `About`).
-- **Export, Print & Share:** Copy a shareable scenario URL, export full schedules and summaries (including Effective APR, fees, and total cost) to **CSV**, print with a dedicated stylesheet, or save as **PDF**.
+- **Export, Print & Share:** Copy a shareable scenario URL, export full schedules and summaries (including Effective APR, fees, and total cost) to **CSV**, or print/save **PDF** as a 1-page **Summary & graphs** report or **Full report** (with crisp light-paper chart snapshots, report header, and repeating table headers).
 
 ---
 
@@ -77,7 +81,9 @@ Loan-Calcu/
 │       ├── charts.js       # Balance (+wedge/crossover), Yearly, Cumulative, Breakdown, Compare charts
 │       └── schedule.js     # Periods & Yearly summary views, year filter, CSV/PDF export
 ├── docs/
-│   └── screenshots/        # README preview screenshots
+│   ├── assets/
+│   │   └── calculator-coin.gif # Animated calculator + coin banner
+│   └── screenshots/            # README preview screenshots
 ├── Lone calculator.xls     # Original Excel model
 └── README.md
 ```
@@ -145,6 +151,13 @@ This is a static site with no build step.
 
 ### GitHub Pages
 Set the publishing source to serve the `loan-calculator/` folder (or copy its contents to the published branch/root).
+
+---
+
+## Credits
+
+- **Idea:** [@sheikhmahirfaisal](https://github.com/sheikhmahirfaisal)
+- **Developed & polished by:** [@Washibro](https://github.com/Washibro)
 
 ---
 
