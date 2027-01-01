@@ -90,28 +90,20 @@ Loan-Calcu/
 
 ---
 
-## Calculation Formulas
+## How the Numbers Are Calculated
 
-Let $P$ be the loan principal, $R$ be the annual interest rate (in percent), $Y$ be the loan period in years, and $m$ be the number of payments per year.
+Each step builds on the one before it — no math degree needed:
 
-- **Periodic Interest Rate:**
-  $$r = \frac{R}{100 \cdot m}$$
-
-- **Total Scheduled Payments:**
-  $$n = Y \cdot m$$
-
-- **Scheduled Payment ($PMT$):**
-  $$PMT = P \cdot \frac{r(1 + r)^n}{(1 + r)^n - 1}$$
-  *(When $r = 0$, $PMT = \frac{P}{n}$.)*
-
-- **Interest for Period $k$:**
-  $$I_k = B_{k-1} \cdot r$$
-
-- **Principal for Period $k$:**
-  $$\text{Principal}_k = (PMT + \text{Extra}_k) - I_k$$
-
-- **Ending Balance for Period $k$:**
-  $$B_k = B_{k-1} - \text{Principal}_k$$
+| Step | Formula | What it means | Quick example |
+| :--- | :--- | :--- | :--- |
+| **1. Rate per period (`r`)** | `(Annual rate ÷ 100) ÷ Payments per year` | Turns the yearly rate into the rate for one bill | `12%` yearly, monthly → `1%` per month |
+| **2. Total payments (`n`)** | `Loan years × Payments per year` | Total bills if you never pay extra | `5 years × 12` → `60` payments |
+| **3. Fixed payment (`PMT`)** | `Loan × [r(1 + r)^n] ÷ [(1 + r)^n − 1]` *(if `r = 0`, just `Loan ÷ n`)* | Steady bill that brings the loan to zero on time | `৳5,00,000` at `11.5%`, 5 yr → `৳10,996.30/mo` |
+| **4. Interest this period** | `Starting balance × r` | Fee charged on what you still owe (shrinks over time) | `৳5,00,000 × 1%` → `৳5,000` |
+| **5. Principal this period** | `(Fixed payment + Extra) − Interest` | Amount that actually cuts your debt (extras go 100% here) | `৳10,996 − ৳4,792` → `৳6,204` |
+| **6. Ending balance** | `Starting balance − Principal` | What you owe after this bill (capped so you never overpay) | Carries into the next period until `৳0` |
+| **7. Effective APR (with fees)** | Find `r` where `(Loan − Fee) = sum of Payment ÷ (1 + r)^t` | Real yearly rate once upfront fees are counted | Solved automatically via IRR (`r × Payments/yr`) |
+| **8. Borrowing power (`PV`)** | `Payment × [1 − (1 + r)^(-n)] ÷ r` *(if `r = 0`, `Payment × n`)* | Largest loan your comfortable payment can afford | `৳20,000/mo` at `11.5%`, 5 yr → `~৳9,09,396` |
 
 ---
 
